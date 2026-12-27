@@ -25,6 +25,22 @@ class EscanerService {
     }
   }
 
+  Future<Map<String, dynamic>> estadoSesion(String token) async {
+    try {
+      final response = await _dio.get(
+        '/api/escaner/sesion',
+        queryParameters: {'token': token},
+        options: Options(validateStatus: (s) => s != null && s < 500),
+      );
+      final body = response.data;
+      final map = body is Map ? Map<String, dynamic>.from(body) : <String, dynamic>{};
+      map['status'] = response.statusCode;
+      return map;
+    } catch (e) {
+      return {'ok': false, 'mensaje': 'Error de conexión: $e', 'status': null};
+    }
+  }
+
   Future<Map<String, dynamic>> buscarProducto(String codigo) async {
     try {
       final response = await _dio.get(

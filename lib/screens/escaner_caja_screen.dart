@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -25,12 +26,47 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   String _estado = 'Elige dónde facturar.';
   DateTime _ultimoEnvio = DateTime.fromMillisecondsSinceEpoch(0);
   String _ultimoCodigo = '';
+  Timer? _sesionTimer;
+  bool _consultandoSesion = false;
 
   @override
   void dispose() {
+    _sesionTimer?.cancel();
     _codigoController.dispose();
     _camController.dispose();
     super.dispose();
+  }
+
+  void _detenerSeguimientoSesion() {
+    _sesionTimer?.cancel();
+    _sesionTimer = null;
+  }
+
+  void _iniciarSeguimientoSesion() {
+    _detenerSeguimientoSesion();
+    if (_modo != 'caja' || _token == null) return;
+    _sesionTimer = Timer.periodic(const Duration(seconds: 3), (_) => _verificarSesion());
+  }
+
+  Future<void> _verificarSesion() async {
+    if (_modo != 'caja' || _token == null || _consultandoSesion) return;
+    final token = _token!;
+    _consultandoSesion = true;
+    final result = await _service.estadoSesion(token);
+    _consultandoSesion = false;
+    if (!mounted || _modo != 'caja' || _token != token) return;
+    if (result['ok'] == true) return;
+    final status = result['status'];
+    if (status == 401 || status == 403) {
+      _detenerSeguimientoSesion();
+      setState(() {
+        _modo = null;
+        _token = null;
+        _codigoCaja = null;
+        _vinculando = false;
+        _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
+      });
+    }
   }
 
   Future<void> _vincular() async {
@@ -45,9 +81,10 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     setState(() { _vinculando = true; _estado = 'Vinculando...'; });
     final result = await _service.vincular(codigo);
     if (!mounted || _modo != 'caja') return;
+    final ok = result['ok'] == true;
     setState(() {
       _vinculando = false;
-      if (result['ok'] == true) {
+      if (ok) {
         _token = result['token']?.toString();
         _codigoCaja = codigo;
         _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. Escanea un producto.';
@@ -55,6 +92,7 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         _estado = result['mensaje']?.toString() ?? 'No se pudo vincular.';
       }
     });
+    if (ok) _iniciarSeguimientoSesion();
   }
 
   Future<void> _escanearQrVinculacion() async {
@@ -68,6 +106,7 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   }
 
   void _elegirModo(String modo) {
+    _detenerSeguimientoSesion();
     setState(() {
       _modo = modo;
       _token = null;
@@ -80,6 +119,7 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   }
 
   void _cambiarModo() {
+    _detenerSeguimientoSesion();
     setState(() {
       _modo = null;
       _token = null;
@@ -179,10 +219,19 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
       setState(() => _estado = 'Enviado: $codigo. Puedes escanear el siguiente.');
     } else {
       final status = result['status'];
-      setState(() {
-        _estado = result['mensaje']?.toString() ?? 'No se pudo enviar el código.';
-        if (status == 401 || status == 403) _token = null;
-      });
+      if (status == 401 || status == 403) {
+        _detenerSeguimientoSesion();
+        setState(() {
+          _modo = null;
+          _token = null;
+          _codigoCaja = null;
+          _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
+        });
+      } else {
+        setState(() {
+          _estado = result['mensaje']?.toString() ?? 'No se pudo enviar el código.';
+        });
+      }
     }
   }
 
@@ -249,6 +298,14 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey),
         ),
+        if (_estado.isNotEmpty && _estado != 'Elige dónde facturar.') ...[
+          const SizedBox(height: 10),
+          Text(
+            _estado,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
+          ),
+        ],
         const SizedBox(height: 20),
         Card(
           child: InkWell(
