@@ -26,7 +26,10 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   }
 
   Future<void> _vincular() async {
-    final codigo = _codigoController.text.trim();
+    await _vincularConCodigo(_codigoController.text.trim());
+  }
+
+  Future<void> _vincularConCodigo(String codigo) async {
     if (codigo.length < 4) {
       setState(() => _estado = 'Escribe el código de 6 dígitos que muestra la caja.');
       return;
@@ -43,6 +46,16 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         _estado = result['mensaje']?.toString() ?? 'No se pudo vincular.';
       }
     });
+  }
+
+  Future<void> _escanearQrVinculacion() async {
+    final codigo = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const _QrVinculacionScreen()),
+    );
+    if (codigo == null || codigo.isEmpty) return;
+    _codigoController.text = codigo;
+    await _vincularConCodigo(codigo);
   }
 
   Future<void> _enviarCodigo(String codigo) async {
@@ -133,6 +146,12 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
             ),
           ),
           const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _vinculando ? null : _escanearQrVinculacion,
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Escanear QR de la caja'),
+          ),
+          const SizedBox(height: 8),
           ElevatedButton.icon(
             onPressed: _vinculando ? null : _vincular,
             icon: const Icon(Icons.link),
@@ -171,6 +190,61 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+class _QrVinculacionScreen extends StatefulWidget {
+  const _QrVinculacionScreen();
+
+  @override
+  State<_QrVinculacionScreen> createState() => _QrVinculacionScreenState();
+}
+
+class _QrVinculacionScreenState extends State<_QrVinculacionScreen> {
+  bool _encontrado = false;
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_encontrado) return;
+    for (final barcode in capture.barcodes) {
+      final value = (barcode.rawValue ?? '').trim();
+      if (value.startsWith('ZENTRI-ESCANER:')) {
+        _encontrado = true;
+        final code = value.substring('ZENTRI-ESCANER:'.length).trim();
+        Navigator.pop(context, code);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Escanear QR de la caja'),
+        backgroundColor: const Color(0xFF1e293b),
+        foregroundColor: Colors.white,
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(onDetect: _onDetect),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              color: Colors.black.withOpacity(0.65),
+              padding: const EdgeInsets.all(14),
+              child: const Text(
+                'Apunta al QR que muestra la caja web en “Usar mi teléfono como escáner”.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
