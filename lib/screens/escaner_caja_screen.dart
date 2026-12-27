@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -26,47 +25,14 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   String _estado = 'Elige dónde facturar.';
   DateTime _ultimoEnvio = DateTime.fromMillisecondsSinceEpoch(0);
   String _ultimoCodigo = '';
-  Timer? _sesionTimer;
-  bool _consultandoSesion = false;
+  bool _escaneandoCaja = false;
+  bool _cargandoSesion = false;
 
   @override
   void dispose() {
-    _sesionTimer?.cancel();
     _codigoController.dispose();
     _camController.dispose();
     super.dispose();
-  }
-
-  void _detenerSeguimientoSesion() {
-    _sesionTimer?.cancel();
-    _sesionTimer = null;
-  }
-
-  void _iniciarSeguimientoSesion() {
-    _detenerSeguimientoSesion();
-    if (_modo != 'caja' || _token == null) return;
-    _sesionTimer = Timer.periodic(const Duration(seconds: 3), (_) => _verificarSesion());
-  }
-
-  Future<void> _verificarSesion() async {
-    if (_modo != 'caja' || _token == null || _consultandoSesion) return;
-    final token = _token!;
-    _consultandoSesion = true;
-    final result = await _service.estadoSesion(token);
-    _consultandoSesion = false;
-    if (!mounted || _modo != 'caja' || _token != token) return;
-    if (result['ok'] == true) return;
-    final status = result['status'];
-    if (status == 401 || status == 403) {
-      _detenerSeguimientoSesion();
-      setState(() {
-        _modo = null;
-        _token = null;
-        _codigoCaja = null;
-        _vinculando = false;
-        _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
-      });
-    }
   }
 
   Future<void> _vincular() async {
@@ -82,17 +48,22 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     final result = await _service.vincular(codigo);
     if (!mounted || _modo != 'caja') return;
     final ok = result['ok'] == true;
+    final token = result['token']?.toString();
+    if (ok && token != null) {
+      await _service.guardarSesion(token: token, codigo: codigo);
+    }
+    if (!mounted) return;
     setState(() {
       _vinculando = false;
       if (ok) {
-        _token = result['token']?.toString();
+        _token = token;
         _codigoCaja = codigo;
-        _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. Escanea un producto.';
+        _escaneandoCaja = false;
+        _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. El vínculo quedó guardado.';
       } else {
         _estado = result['mensaje']?.toString() ?? 'No se pudo vincular.';
       }
     });
-    if (ok) _iniciarSeguimientoSesion();
   }
 
   Future<void> _escanearQrVinculacion() async {
@@ -105,27 +76,166 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     await _vincularConCodigo(codigo);
   }
 
-  void _elegirModo(String modo) {
-    _detenerSeguimientoSesion();
+  Future<void> _elegirModo(String modo) async {
+    if (_vinculando) return;
+    if (modo == 'app') {
+      final stored = await _service.leerSesion();
+      final token = stored['token'];
+      if (token != null && token.isNotEmpty) {
+        await _service.cerrarSesion(token);
+        await _service.borrarSesion();
+      }
+      if (!mounted) return;
+      setState(() {
+        _modo = 'app';
+        _token = null;
+        _codigoCaja = null;
+        _escaneandoCaja = false;
+        _cargandoSesion = false;
+        _vinculando = false;
+        _estado = 'Facturando en esta app. Escanea un producto.';
+      });
+      return;
+    }
+
     setState(() {
-      _modo = modo;
+      _modo = 'caja';
       _token = null;
       _codigoCaja = null;
+      _escaneandoCaja = false;
+      _cargandoSesion = true;
       _vinculando = false;
-      _estado = modo == 'app'
-          ? 'Facturando en esta app. Escanea un producto.'
-          : 'Facturando en caja web. Vincula la caja que vas a usar.';
+      _estado = 'Buscando vínculo guardado...';
+    });
+    final stored = await _service.leerSesion();
+    final token = stored['token'];
+    if (token != null && token.isNotEmpty) {
+      final res = await _service.estadoSesion(token);
+      if (!mounted) return;
+      if (res['ok'] == true) {
+        setState(() {
+          _token = token;
+          _codigoCaja = res['codigo']?.toString() ?? stored['codigo'] ?? '';
+          _cargandoSesion = false;
+          _escaneandoCaja = false;
+          _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. La cámara se abre solo al facturar.';
+        });
+        return;
+      }
+      final status = res['status'];
+      if (status == 401 || status == 403) {
+        await _service.borrarSesion();
+        if (!mounted) return;
+        setState(() {
+          _modo = null;
+          _token = null;
+          _codigoCaja = null;
+          _cargandoSesion = false;
+          _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
+        });
+        return;
+      }
+      setState(() {
+        _token = token;
+        _codigoCaja = stored['codigo'] ?? '';
+        _cargandoSesion = false;
+        _estado = 'No se pudo validar la caja ahora. Abre la cámara para reintentar.';
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _cargandoSesion = false;
+      _token = null;
+      _codigoCaja = null;
+      _estado = 'Facturando en caja web. Vincula la caja que vas a usar.';
     });
   }
 
   void _cambiarModo() {
-    _detenerSeguimientoSesion();
     setState(() {
       _modo = null;
       _token = null;
       _codigoCaja = null;
       _vinculando = false;
+      _escaneandoCaja = false;
+      _cargandoSesion = false;
       _estado = 'Elige dónde facturar.';
+    });
+  }
+
+  Future<void> _abrirCamaraCaja() async {
+    final token = _token;
+    if (token == null || _cargandoSesion) return;
+    setState(() {
+      _cargandoSesion = true;
+      _estado = 'Verificando caja...';
+    });
+    final res = await _service.estadoSesion(token);
+    if (!mounted) return;
+    if (res['ok'] == true) {
+      setState(() {
+        _cargandoSesion = false;
+        _escaneandoCaja = true;
+        _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. Escanea un producto.';
+      });
+      return;
+    }
+    final status = res['status'];
+    if (status == 401 || status == 403) {
+      await _service.borrarSesion();
+      if (!mounted) return;
+      setState(() {
+        _modo = null;
+        _token = null;
+        _codigoCaja = null;
+        _cargandoSesion = false;
+        _escaneandoCaja = false;
+        _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
+      });
+    } else {
+      setState(() {
+        _cargandoSesion = false;
+        _estado = 'No se pudo validar la caja. Revisa la conexión y reintenta.';
+      });
+    }
+  }
+
+  Future<void> _desconectarCaja({bool confirmar = false}) async {
+    if (confirmar) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Desconectar de la caja'),
+          content: const Text('La caja web dejará de escuchar. El teléfono quedará libre para vincular otra caja o facturar en la app.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Desconectar'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    final token = _token;
+    if (token != null && token.isNotEmpty) {
+      await _service.cerrarSesion(token);
+    }
+    await _service.borrarSesion();
+    if (!mounted) return;
+    setState(() {
+      _modo = null;
+      _token = null;
+      _codigoCaja = null;
+      _vinculando = false;
+      _escaneandoCaja = false;
+      _cargandoSesion = false;
+      _estado = 'Caja desconectada. Elige otra caja o factura en esta app.';
     });
   }
 
@@ -220,11 +330,13 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     } else {
       final status = result['status'];
       if (status == 401 || status == 403) {
-        _detenerSeguimientoSesion();
+        await _service.borrarSesion();
+        if (!mounted) return;
         setState(() {
           _modo = null;
           _token = null;
           _codigoCaja = null;
+          _escaneandoCaja = false;
           _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
         });
       } else {
@@ -256,11 +368,17 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         backgroundColor: const Color(0xFF1e293b),
         foregroundColor: Colors.white,
         actions: [
-          if (_modo == 'app' || (_modo == 'caja' && _token != null))
+          if (_modo == 'app' || (_modo == 'caja' && _escaneandoCaja))
             IconButton(
               tooltip: 'Linterna',
               icon: const Icon(Icons.flashlight_on),
               onPressed: () => _camController.toggleTorch(),
+            ),
+          if (_modo == 'caja' && _token != null)
+            IconButton(
+              tooltip: 'Desconectar de esta caja',
+              icon: const Icon(Icons.link_off),
+              onPressed: () => _desconectarCaja(confirmar: true),
             ),
           if (_modo != null)
             IconButton(
@@ -277,8 +395,64 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   Widget _buildBody() {
     if (_modo == null) return _buildSeleccionModo();
     if (_modo == 'app') return _buildEscanerLocal();
+    if (_cargandoSesion) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 10),
+            Text('Verificando vínculo de caja...'),
+          ],
+        ),
+      );
+    }
     if (_token == null) return _buildVincular();
-    return _buildEscanerCaja();
+    if (_escaneandoCaja) return _buildEscanerCaja();
+    return _buildCajaVinculada();
+  }
+
+  Widget _buildCajaVinculada() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(Icons.point_of_sale, size: 72, color: Color(0xFF0f766e)),
+          const SizedBox(height: 12),
+          Text(
+            'Caja web ${_codigoCaja ?? ''} vinculada',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'El vínculo queda guardado en el teléfono. No se abre la cámara ni se consumen datos hasta que toques “Abrir cámara para facturar”.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: _cargandoSesion ? null : _abrirCamaraCaja,
+            icon: const Icon(Icons.camera_alt),
+            label: const Text('Abrir cámara para facturar'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0f766e),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _desconectarCaja(),
+            icon: const Icon(Icons.link_off),
+            label: const Text('Desconectar de esta caja'),
+          ),
+          const SizedBox(height: 12),
+          Text(_estado, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+        ],
+      ),
+    );
   }
 
   Widget _buildSeleccionModo() {
@@ -322,7 +496,7 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
                       children: [
                         Text('Facturar en esta app', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         SizedBox(height: 4),
-                        Text('Agrega el producto al carrito de esta app. No se envía a ninguna caja web.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text('Agrega el producto al carrito de esta app. No se envía a ninguna caja web; si había una caja vinculada, se desconecta.', style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ],
                     ),
                   ),
@@ -347,7 +521,7 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
                       children: [
                         Text('Facturar en caja web (PC)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         SizedBox(height: 4),
-                        Text('Vincula una caja específica escaneando su QR. Solo esa caja recibe el producto. No se agrega al carrito de la app.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text('Se vincula una vez y queda guardada. La cámara se abre solo cuando vas a facturar. Solo esa caja recibe el producto.', style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ],
                     ),
                   ),
