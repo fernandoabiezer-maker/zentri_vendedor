@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:zentri_vendedor/models/cotizacion.dart';
 import 'package:zentri_vendedor/models/item_cotizacion.dart';
 import 'package:zentri_vendedor/services/api_dio.dart';
+import 'package:zentri_vendedor/utils/descuento_cotizacion.dart';
 import 'dart:convert';
 
 class CotizacionService {
@@ -73,9 +74,17 @@ class CotizacionService {
     required double ivaPorcentaje,
     required String metodoPago,
     required List<ItemCotizacion> items,
+    String descuentoGlobalTipo = 'ninguno',
+    double descuentoGlobalValor = 0,
     int? vendedorId, // <-- NUEVO
   }) async {
     try {
+      final descuentoRes = DescuentoCotizacion.calcular(
+        items: items,
+        ivaPorcentaje: ivaPorcentaje,
+        globalTipo: descuentoGlobalTipo,
+        globalValor: descuentoGlobalValor,
+      );
       final payload = {
         'cliente': cliente,
         'cliente_rif': clienteRif,
@@ -87,15 +96,15 @@ class CotizacionService {
         'tasa_paralelo': tasaParalelo,
         'iva_porcentaje': ivaPorcentaje,
         'metodo_pago': metodoPago,
-        'items': items.map((i) => {
-          'id': i.id,
-          'nombre': i.nombre,
-          'codigo': i.codigo,
-          'cantidad': i.cantidad,
-          'precio_unitario': i.precioParaVenta,
-          'precio_final': i.precioUnitario,
-          'imagen': i.imagen,
-        }).toList(),
+        'descuento_global_tipo': descuentoGlobalTipo,
+        'descuento_global_valor': descuentoGlobalValor,
+        'descuento_global_monto': descuentoRes.descuentoGlobal,
+        'items': DescuentoCotizacion.itemsPayload(
+          items: items,
+          ivaPorcentaje: ivaPorcentaje,
+          globalTipo: descuentoGlobalTipo,
+          globalValor: descuentoGlobalValor,
+        ),
       };
       // ✅ SOLO AÑADIDO: incluir vendedorId en payload si existe
       if (vendedorId != null) {
@@ -131,9 +140,17 @@ class CotizacionService {
     required double ivaPorcentaje,
     required String metodoPago,
     required List<ItemCotizacion> items,
+    String descuentoGlobalTipo = 'ninguno',
+    double descuentoGlobalValor = 0,
     int? vendedorId, // <-- NUEVO
   }) async {
     try {
+      final descuentoRes = DescuentoCotizacion.calcular(
+        items: items,
+        ivaPorcentaje: ivaPorcentaje,
+        globalTipo: descuentoGlobalTipo,
+        globalValor: descuentoGlobalValor,
+      );
       final payload = {
         'id': id,
         'cliente': cliente,
@@ -146,15 +163,15 @@ class CotizacionService {
         'tasa_paralelo': tasaParalelo,
         'iva_porcentaje': ivaPorcentaje,
         'metodo_pago': metodoPago,
-        'items': items.map((i) => {
-          'id': i.id,
-          'nombre': i.nombre,
-          'codigo': i.codigo,
-          'cantidad': i.cantidad,
-          'precio_unitario': i.precioParaVenta,
-          'precio_final': i.precioUnitario,
-          'imagen': i.imagen,
-        }).toList(),
+        'descuento_global_tipo': descuentoGlobalTipo,
+        'descuento_global_valor': descuentoGlobalValor,
+        'descuento_global_monto': descuentoRes.descuentoGlobal,
+        'items': DescuentoCotizacion.itemsPayload(
+          items: items,
+          ivaPorcentaje: ivaPorcentaje,
+          globalTipo: descuentoGlobalTipo,
+          globalValor: descuentoGlobalValor,
+        ),
       };
       // ✅ SOLO AÑADIDO: incluir vendedorId en payload si existe
       if (vendedorId != null) {

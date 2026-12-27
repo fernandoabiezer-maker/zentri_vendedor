@@ -13,6 +13,10 @@ class ItemCotizacion {
 
   final String? imagen;
 
+  /// Descuento de línea: 'ninguno', 'porcentaje' o 'monto'.
+  final String descuentoLineaTipo;
+  final double descuentoLineaValor;
+
   ItemCotizacion({
     required this.id,
     required this.nombre,
@@ -21,6 +25,8 @@ class ItemCotizacion {
     this.precioUnitario = 0.0,
     this.precioBase,
     this.imagen,
+    this.descuentoLineaTipo = 'ninguno',
+    this.descuentoLineaValor = 0.0,
   });
 
   /// Precio que debe viajar al backend: base si la conocemos.
@@ -58,6 +64,8 @@ class ItemCotizacion {
       // Precio final para volver a mostrar la cotización sin recalcular.
       'precio_final': precioUnitario.isFinite ? precioUnitario : 0.0,
       'imagen': imagen,
+      'descuento_linea_tipo': descuentoLineaTipo,
+      'descuento_linea_valor': descuentoLineaValor,
     };
   }
 
@@ -87,6 +95,7 @@ class ItemCotizacion {
     }
 
     final tieneFinal = json['precio_final'] != null;
+    final precioBaseJson = json['precio_lista'] ?? (tieneFinal ? json['precio_unitario'] : null);
 
     return ItemCotizacion(
       id: json['id'] ?? 0,
@@ -96,8 +105,10 @@ class ItemCotizacion {
       // Si viene precio_final, precio_unitario es la base.
       precioUnitario:
           parseDouble(tieneFinal ? json['precio_final'] : json['precio_unitario']),
-      precioBase: tieneFinal ? parseDouble(json['precio_unitario']) : null,
+      precioBase: precioBaseJson != null ? parseDouble(precioBaseJson) : null,
       imagen: json['imagen'],
+      descuentoLineaTipo: (json['descuento_linea_tipo'] ?? 'ninguno').toString(),
+      descuentoLineaValor: parseDouble(json['descuento_linea_valor']),
     );
   }
 
@@ -109,6 +120,8 @@ class ItemCotizacion {
     double? precioUnitario,
     double? precioBase,
     String? imagen,
+    String? descuentoLineaTipo,
+    double? descuentoLineaValor,
   }) {
     return ItemCotizacion(
       id: id ?? this.id,
@@ -118,6 +131,8 @@ class ItemCotizacion {
       precioUnitario: precioUnitario ?? this.precioUnitario,
       precioBase: precioBase ?? this.precioBase,
       imagen: imagen ?? this.imagen,
+      descuentoLineaTipo: descuentoLineaTipo ?? this.descuentoLineaTipo,
+      descuentoLineaValor: descuentoLineaValor ?? this.descuentoLineaValor,
     );
   }
 }

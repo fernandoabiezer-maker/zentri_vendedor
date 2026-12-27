@@ -154,6 +154,38 @@ class CuentasPorCobrarService {
     }
   }
 
+  Future<Map<String, dynamic>> anularAbono({
+    required int abonoId,
+    required String motivoAnulacion,
+  }) async {
+    try {
+      final response = await _dio.delete(
+        '/api/cuentas_por_cobrar/abono/$abonoId',
+        data: jsonEncode({'motivo_anulacion': motivoAnulacion}),
+        options: Options(validateStatus: (status) => status != null && status < 500),
+      );
+      if ((response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300) {
+        return response.data;
+      }
+      final body = response.data;
+      return {
+        'ok': false,
+        'mensaje': (body is Map && body['mensaje'] != null)
+            ? body['mensaje'].toString()
+            : 'No se pudo anular el abono',
+      };
+    } on DioException catch (e) {
+      return {
+        'ok': false,
+        'mensaje': e.response?.data is Map
+            ? (e.response?.data['mensaje'] ?? 'No se pudo anular el abono').toString()
+            : 'No se pudo anular el abono',
+      };
+    } catch (e) {
+      return {'ok': false, 'mensaje': 'Error de conexión: $e'};
+    }
+  }
+
   Future<Map<String, dynamic>> registrarAbono({
     required int ventaId,
     required double montoUsd,

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:zentri_vendedor/providers/cuentas_por_cobrar_provider.dart';
 import 'package:zentri_vendedor/providers/tasas_provider.dart';
 import 'package:zentri_vendedor/providers/venta_provider.dart';
+import 'package:zentri_vendedor/providers/auth_provider.dart';
 import 'package:zentri_vendedor/models/abono.dart';
 import 'package:zentri_vendedor/models/plan_cuota.dart';
 import 'package:zentri_vendedor/models/cuota.dart';
@@ -1255,6 +1256,11 @@ class _AbonoCard extends StatelessWidget {
                         style: const TextStyle(fontSize: 12, color: Colors.grey),
                         overflow: TextOverflow.ellipsis,
                       ),
+                    if (abono.anulado == 1)
+                      const Text(
+                        'ANULADO',
+                        style: TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.bold),
+                      ),
                   ],
                 ),
               ),
@@ -1333,6 +1339,29 @@ class _AbonoCard extends StatelessWidget {
               _buildDetalleRow('Referencia', abono.referencia!),
             if (abono.usuarioNombre != null && abono.usuarioNombre!.isNotEmpty)
               _buildDetalleRow('Registrado por', abono.usuarioNombre!),
+            if (abono.anulado == 1) ...[
+              _buildDetalleRow('Estado', 'ANULADO'),
+              if (abono.motivoAnulacion != null && abono.motivoAnulacion!.isNotEmpty)
+                _buildDetalleRow('Motivo', abono.motivoAnulacion!),
+              if (abono.anuladoPor != null && abono.anuladoPor!.isNotEmpty)
+                _buildDetalleRow('Anulado por', abono.anuladoPor!),
+            ],
+            if (abono.anulado == 0 && _puedeAnular(context))
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _anularAbono(context, abono),
+                  icon: const Icon(Icons.delete_forever),
+                  label: const Text('Anular abono'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red,
+                    side: const BorderSide(color: Colors.red),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -1353,6 +1382,81 @@ class _AbonoCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  bool _puedeAnular(BuildContext context) {
+    final rol = context.read<AuthProvider>().rol;
+    return rol == 'admin' || rol == 'gerente';
+  }
+
+  Future<void> _anularAbono(BuildContext context, Abono abono) async {
+    final provider = context.read<CuentasPorCobrarProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final motivoController = TextEditingController();
+
+    final motivo = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Anular abono'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Factura: ${abono.numeroFactura}'),
+            Text('Monto: \$${abono.montoUsd.toStringAsFixed(2)}'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: motivoController,
+              decoration: const InputDecoration(
+                labelText: 'Motivo de la anulación',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final texto = motivoController.text.trim();
+              if (texto.isEmpty) return;
+              Navigator.pop(dialogContext, texto);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Anular'),
+          ),
+        ],
+      ),
+    );
+
+    motivoController.dispose();
+    if (motivo == null || motivo.trim().isEmpty) return;
+
+    final result = await provider.anularAbono(
+      abonoId: abono.id,
+      motivoAnulacion: motivo,
+    );
+
+    if (result['ok'] == true) {
+      if (context.mounted) Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('✅ Abono anulado y saldo actualizado'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('❌ ${result['mensaje'] ?? 'No se pudo anular el abono'}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   Widget _buildDetalleRow(String label, String value) {

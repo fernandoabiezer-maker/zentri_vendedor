@@ -6,6 +6,7 @@ import 'package:zentri_vendedor/services/cotizacion_service.dart';
 import 'package:zentri_vendedor/database/sync_database_helper.dart';
 import 'package:zentri_vendedor/providers/sync_provider.dart';
 import 'package:zentri_vendedor/utils/logger.dart';
+import 'package:zentri_vendedor/utils/descuento_cotizacion.dart';
 
 class CotizacionProvider extends ChangeNotifier {
   final CotizacionService _service = CotizacionService();
@@ -236,11 +237,19 @@ class CotizacionProvider extends ChangeNotifier {
     required double ivaPorcentaje,
     required String metodoPago,
     required List<ItemCotizacion> items,
+    String descuentoGlobalTipo = 'ninguno',
+    double descuentoGlobalValor = 0,
     int? vendedorId,
   }) async {
     _cargando = true;
     notifyListeners();
 
+    final descuentoRes = DescuentoCotizacion.calcular(
+      items: items,
+      ivaPorcentaje: ivaPorcentaje,
+      globalTipo: descuentoGlobalTipo,
+      globalValor: descuentoGlobalValor,
+    );
     final Map<String, dynamic> payload = {
       'cliente': cliente,
       'cliente_rif': clienteRif,
@@ -252,15 +261,15 @@ class CotizacionProvider extends ChangeNotifier {
       'tasa_paralelo': tasaParalelo,
       'iva_porcentaje': ivaPorcentaje,
       'metodo_pago': metodoPago,
-      'items': items.map((i) => {
-        'id': i.id,
-        'nombre': i.nombre,
-        'codigo': i.codigo,
-        'cantidad': i.cantidad,
-        'precio_unitario': i.precioParaVenta,
-        'precio_final': i.precioUnitario,
-        'imagen': i.imagen,
-      }).toList(),
+      'descuento_global_tipo': descuentoGlobalTipo,
+      'descuento_global_valor': descuentoGlobalValor,
+      'descuento_global_monto': descuentoRes.descuentoGlobal,
+      'items': DescuentoCotizacion.itemsPayload(
+        items: items,
+        ivaPorcentaje: ivaPorcentaje,
+        globalTipo: descuentoGlobalTipo,
+        globalValor: descuentoGlobalValor,
+      ),
       'vendedor_id': vendedorId,
     };
 
@@ -277,6 +286,8 @@ class CotizacionProvider extends ChangeNotifier {
         ivaPorcentaje: ivaPorcentaje,
         metodoPago: metodoPago,
         items: items,
+        descuentoGlobalTipo: descuentoGlobalTipo,
+        descuentoGlobalValor: descuentoGlobalValor,
         vendedorId: vendedorId,
       );
 
@@ -322,11 +333,19 @@ class CotizacionProvider extends ChangeNotifier {
     required double ivaPorcentaje,
     required String metodoPago,
     required List<ItemCotizacion> items,
+    String descuentoGlobalTipo = 'ninguno',
+    double descuentoGlobalValor = 0,
     int? vendedorId,
   }) async {
     _cargando = true;
     notifyListeners();
 
+    final descuentoRes = DescuentoCotizacion.calcular(
+      items: items,
+      ivaPorcentaje: ivaPorcentaje,
+      globalTipo: descuentoGlobalTipo,
+      globalValor: descuentoGlobalValor,
+    );
     final Map<String, dynamic> payload = {
       'id': id,
       'cliente': cliente,
@@ -339,15 +358,15 @@ class CotizacionProvider extends ChangeNotifier {
       'tasa_paralelo': tasaParalelo,
       'iva_porcentaje': ivaPorcentaje,
       'metodo_pago': metodoPago,
-      'items': items.map((i) => {
-        'id': i.id,
-        'nombre': i.nombre,
-        'codigo': i.codigo,
-        'cantidad': i.cantidad,
-        'precio_unitario': i.precioParaVenta,
-        'precio_final': i.precioUnitario,
-        'imagen': i.imagen,
-      }).toList(),
+      'descuento_global_tipo': descuentoGlobalTipo,
+      'descuento_global_valor': descuentoGlobalValor,
+      'descuento_global_monto': descuentoRes.descuentoGlobal,
+      'items': DescuentoCotizacion.itemsPayload(
+        items: items,
+        ivaPorcentaje: ivaPorcentaje,
+        globalTipo: descuentoGlobalTipo,
+        globalValor: descuentoGlobalValor,
+      ),
       'vendedor_id': vendedorId,
     };
 
@@ -365,6 +384,8 @@ class CotizacionProvider extends ChangeNotifier {
         ivaPorcentaje: ivaPorcentaje,
         metodoPago: metodoPago,
         items: items,
+        descuentoGlobalTipo: descuentoGlobalTipo,
+        descuentoGlobalValor: descuentoGlobalValor,
         vendedorId: vendedorId,
       );
 

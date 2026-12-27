@@ -17,15 +17,21 @@ import 'package:zentri_vendedor/services/producto_service.dart';
 import 'package:zentri_vendedor/models/producto.dart';
 import 'package:zentri_vendedor/services/cotizacion_service.dart';
 import 'package:zentri_vendedor/utils/logger.dart';
+import 'package:zentri_vendedor/utils/descuento_cotizacion.dart';
+import 'package:zentri_vendedor/utils/descuentos.dart';
 
 class CotizacionFormScreen extends StatefulWidget {
   final int? cotizacionId;
   final List<ItemCotizacion>? itemsIniciales;
+  final String? descuentoGlobalTipoInicial;
+  final double? descuentoGlobalValorInicial;
 
   const CotizacionFormScreen({
     super.key,
     this.cotizacionId,
     this.itemsIniciales,
+    this.descuentoGlobalTipoInicial,
+    this.descuentoGlobalValorInicial,
   });
 
   @override
@@ -47,6 +53,8 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
   String _moneda = 'USD';
   double _ivaPorcentaje = 16.0;
   String _metodoPago = 'Contado';
+  String _descuentoTipoGlobal = 'ninguno';
+  double _descuentoValorGlobal = 0.0;
 
   List<ItemCotizacion> _items = [];
   bool _cargando = false;
@@ -76,6 +84,10 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
     if (widget.itemsIniciales != null && widget.itemsIniciales!.isNotEmpty) {
       _items = widget.itemsIniciales!;
       AppLogger.log('📦 [CotizacionForm] Items iniciales cargados: ${_items.length}');
+    }
+    if (widget.descuentoGlobalTipoInicial != null) {
+      _descuentoTipoGlobal = widget.descuentoGlobalTipoInicial!;
+      _descuentoValorGlobal = widget.descuentoGlobalValorInicial ?? 0.0;
     }
 
     if (widget.cotizacionId != null) {
@@ -136,6 +148,8 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
           precioUnitario: precio,
           precioBase: item.precioBase,
           imagen: item.imagen,
+          descuentoLineaTipo: item.descuentoLineaTipo,
+          descuentoLineaValor: item.descuentoLineaValor,
         );
       }).toList();
 
@@ -149,6 +163,8 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
         _margenGlobal = cotizacion.margenGlobal;
         _moneda = cotizacion.moneda;
         _ivaPorcentaje = cotizacion.ivaPorcentaje;
+        _descuentoTipoGlobal = cotizacion.descuentoGlobalTipo;
+        _descuentoValorGlobal = cotizacion.descuentoGlobalValor;
         _items = itemsValidados;
         _cargandoItems = false;
       });
@@ -303,6 +319,8 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
         precioUnitario: producto.precio,
         precioBase: producto.precioBase,
         imagen: producto.imagen,
+        descuentoLineaTipo: 'ninguno',
+        descuentoLineaValor: 0.0,
       ));
       AppLogger.log('📦 [CotizacionForm] Producto agregado: ${producto.nombre}, items: ${_items.length}');
     });
@@ -351,20 +369,19 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
   // ============================================================
   // TOTAL
   // ============================================================
+  DescuentoResultado get _descuentoResultado {
+    return DescuentoCotizacion.calcular(
+      items: _items,
+      ivaPorcentaje: _ivaPorcentaje,
+      globalTipo: _descuentoTipoGlobal,
+      globalValor: _descuentoValorGlobal,
+    );
+  }
+
   double get _total {
     if (_items.isEmpty) return 0.0;
-    double total = 0.0;
-    for (int i = 0; i < _items.length; i++) {
-      final item = _items[i];
-      final cant = (item.cantidad is num && item.cantidad.isFinite) ? item.cantidad : 0.0;
-      final precio = (item.precioUnitario is num && item.precioUnitario.isFinite) ? item.precioUnitario : 0.0;
-      final subtotal = cant * precio;
-      if (subtotal.isFinite) {
-        total += subtotal;
-      }
-    }
-    if (total.isNaN) return 0.0;
-    return total;
+    final total = _descuentoResultado.total;
+    return total.isFinite ? total : 0.0;
   }
 
   // ============================================================
@@ -413,6 +430,8 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
         ivaPorcentaje: _ivaPorcentaje,
         metodoPago: _metodoPago,
         items: _items,
+        descuentoGlobalTipo: _descuentoTipoGlobal,
+        descuentoGlobalValor: _descuentoValorGlobal,
         vendedorId: vendedorId,
       );
     } else {
@@ -428,6 +447,8 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
         ivaPorcentaje: _ivaPorcentaje,
         metodoPago: _metodoPago,
         items: _items,
+        descuentoGlobalTipo: _descuentoTipoGlobal,
+        descuentoGlobalValor: _descuentoValorGlobal,
         vendedorId: vendedorId,
       );
     }
@@ -461,11 +482,81 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
     }
   }
 
+  Future<void> _editarDescuentoLinea(ItemCotizacion item) async {
+    String tipo = item.descuentoLineaTipo;
+    double valor = item.descuentoLineaValor;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('Descuento: ${item.nombre}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: (tipo == 'porcentaje' || tipo == 'monto') ? tipo : 'ninguno',
+                decoration: const InputDecoration(labelText: 'Tipo'),
+                items: const [
+                  DropdownMenuItem(value: 'ninguno', child: Text('Sin descuento')),
+                  DropdownMenuItem(value: 'porcentaje', child: Text('Porcentaje (%)')),
+                  DropdownMenuItem(value: 'monto', child: Text('Monto (USD)')),
+                ],
+                onChanged: (v) {
+                  setDialogState(() {
+                    tipo = v ?? 'ninguno';
+                    if (tipo == 'ninguno') valor = 0;
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                initialValue: valor > 0 ? valor.toString() : '',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                enabled: tipo != 'ninguno',
+                decoration: InputDecoration(
+                  labelText: tipo == 'porcentaje' ? 'Porcentaje' : 'Monto en USD',
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (v) {
+                  final parsed = double.tryParse(v.replaceAll(',', '.'));
+                  if (parsed != null) valor = parsed;
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Aplicar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == true) {
+      final idx = _items.indexWhere((i) => i.id == item.id);
+      if (idx == -1) return;
+      setState(() {
+        _items[idx] = _items[idx].copyWith(
+          descuentoLineaTipo: tipo,
+          descuentoLineaValor: tipo == 'ninguno' ? 0 : valor,
+        );
+      });
+    }
+  }
+
   // ============================================================
   // WIDGET ITEM CARD (CON CANTIDAD EDITABLE Y BOTONES FUNCIONALES)
   // ============================================================
   Widget _buildItemCard(ItemCotizacion item) {
-    final subtotal = item.subtotal;
+    final res = _descuentoResultado;
+    final idx = _items.indexWhere((i) => i.id == item.id);
+    final linea = (idx >= 0 && idx < res.lineas.length) ? res.lineas[idx] : null;
+    final subtotal = linea?.totalLinea ?? item.subtotal;
     final subtotalMostrar = subtotal.isNaN ? 0.0 : subtotal;
     final colorNaranja = const Color(0xFFf0872d);
 
@@ -645,6 +736,21 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
                                     _actualizarPrecio(item.id, parsed);
                                   }
                                 },
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            TextButton(
+                              onPressed: () => _editarDescuentoLinea(item),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 24),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                item.descuentoLineaTipo == 'ninguno'
+                                    ? 'Agregar descuento'
+                                    : 'Desc. ${item.descuentoLineaTipo == 'porcentaje' ? '${item.descuentoLineaValor.toStringAsFixed(1)}%' : '\$${item.descuentoLineaValor.toStringAsFixed(2)}'}',
+                                style: const TextStyle(fontSize: 11, color: Colors.blue),
                               ),
                             ),
                           ],
@@ -919,6 +1025,61 @@ class _CotizacionFormScreenState extends State<CotizacionFormScreen> {
                                         border: OutlineInputBorder(),
                                         contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         suffixText: '%',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Descuento global', style: TextStyle(fontSize: 12)),
+                                    DropdownButton<String>(
+                                      value: _descuentoTipoGlobal,
+                                      isExpanded: true,
+                                      items: const [
+                                        DropdownMenuItem(value: 'ninguno', child: Text('Sin descuento')),
+                                        DropdownMenuItem(value: 'porcentaje', child: Text('Porcentaje (%)')),
+                                        DropdownMenuItem(value: 'monto', child: Text('Monto (USD)')),
+                                      ],
+                                      onChanged: (value) {
+                                        if (value != null) {
+                                          setState(() {
+                                            _descuentoTipoGlobal = value;
+                                            if (value == 'ninguno') _descuentoValorGlobal = 0;
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Valor', style: TextStyle(fontSize: 12)),
+                                    TextFormField(
+                                      initialValue: _descuentoValorGlobal > 0 ? _descuentoValorGlobal.toString() : '',
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      enabled: _descuentoTipoGlobal != 'ninguno',
+                                      onChanged: (value) {
+                                        final parsed = double.tryParse(value.replaceAll(',', '.'));
+                                        if (parsed != null) {
+                                          setState(() => _descuentoValorGlobal = parsed);
+                                        }
+                                      },
+                                      decoration: InputDecoration(
+                                        border: const OutlineInputBorder(),
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        hintText: _descuentoTipoGlobal == 'porcentaje' ? '%' : 'USD',
                                       ),
                                     ),
                                   ],

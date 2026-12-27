@@ -18,6 +18,9 @@ class Cotizacion {
   final double tasaBcv;
   final double tasaParalelo;
   final double ivaPorcentaje;
+  final String descuentoGlobalTipo;
+  final double descuentoGlobalValor;
+  final double descuentoGlobalMonto;
   final String metodoPago;
   final int convertida;
 
@@ -38,6 +41,9 @@ class Cotizacion {
     required this.tasaBcv,
     required this.tasaParalelo,
     required this.ivaPorcentaje,
+    this.descuentoGlobalTipo = 'ninguno',
+    this.descuentoGlobalValor = 0.0,
+    this.descuentoGlobalMonto = 0.0,
     required this.metodoPago,
     required this.convertida,
   });
@@ -76,6 +82,9 @@ class Cotizacion {
       tasaBcv: (json['tasa_bcv'] ?? 0.0).toDouble(),
       tasaParalelo: (json['tasa_paralelo'] ?? 0.0).toDouble(),
       ivaPorcentaje: (json['iva_porcentaje'] ?? 0.0).toDouble(),
+      descuentoGlobalTipo: (json['descuento_global_tipo'] ?? 'ninguno').toString(),
+      descuentoGlobalValor: (json['descuento_global_valor'] ?? 0.0).toDouble(),
+      descuentoGlobalMonto: (json['descuento_global_monto'] ?? 0.0).toDouble(),
       metodoPago: json['metodo_pago'] ?? 'Contado',
       convertida: json['convertida'] ?? 0,
     );
@@ -102,6 +111,9 @@ class Cotizacion {
       'tasa_bcv': tasaBcv,
       'tasa_paralelo': tasaParalelo,
       'iva_porcentaje': ivaPorcentaje,
+      'descuento_global_tipo': descuentoGlobalTipo,
+      'descuento_global_valor': descuentoGlobalValor,
+      'descuento_global_monto': descuentoGlobalMonto,
       'metodo_pago': metodoPago,
       'convertida': convertida,
     };
@@ -124,6 +136,9 @@ class Cotizacion {
     double? tasaBcv,
     double? tasaParalelo,
     double? ivaPorcentaje,
+    String? descuentoGlobalTipo,
+    double? descuentoGlobalValor,
+    double? descuentoGlobalMonto,
     String? metodoPago,
     int? convertida,
   }) {
@@ -144,6 +159,9 @@ class Cotizacion {
       tasaBcv: tasaBcv ?? this.tasaBcv,
       tasaParalelo: tasaParalelo ?? this.tasaParalelo,
       ivaPorcentaje: ivaPorcentaje ?? this.ivaPorcentaje,
+      descuentoGlobalTipo: descuentoGlobalTipo ?? this.descuentoGlobalTipo,
+      descuentoGlobalValor: descuentoGlobalValor ?? this.descuentoGlobalValor,
+      descuentoGlobalMonto: descuentoGlobalMonto ?? this.descuentoGlobalMonto,
       metodoPago: metodoPago ?? this.metodoPago,
       convertida: convertida ?? this.convertida,
     );

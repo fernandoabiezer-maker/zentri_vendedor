@@ -32,16 +32,9 @@ class _CarritoScreenState extends State<CarritoScreen> {
     final colorPrimario = config.colorPrimario;
     final color = Color(int.parse('0xFF${colorPrimario.replaceAll('#', '')}'));
 
-    double totalUsd = carrito.totalUsd;
-    double descuentoAplicado = 0.0;
-
-    if (_tipoDescuento == 'porcentaje' && _descuentoPorcentaje > 0) {
-      descuentoAplicado = totalUsd * (_descuentoPorcentaje / 100);
-    } else if (_tipoDescuento == 'monto' && _descuentoMontoFijo > 0) {
-      descuentoAplicado = _descuentoMontoFijo;
-    }
-
-    final totalConDescuento = totalUsd - descuentoAplicado;
+    final totalConDescuento = carrito.totalUsd;
+    final descuentoAplicado = carrito.calculoDescuentos.descuentoGlobal;
+    final totalUsd = totalConDescuento;
     final totalBs = totalConDescuento * tasas.tasaParalelo;
     final totalEqBcv = totalConDescuento * tasas.tasaParalelo / (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
 
@@ -144,7 +137,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
                               ),
                             ),
                           ),
-                          if (_tipoDescuento != 'ninguno')
+                          if (carrito.descuentoTipo != 'ninguno')
                             IconButton(
                               icon: const Icon(Icons.close, size: 18, color: Colors.red),
                               onPressed: _resetearDescuentos,
@@ -152,12 +145,12 @@ class _CarritoScreenState extends State<CarritoScreen> {
                             ),
                         ],
                       ),
-                      if (_tipoDescuento != 'ninguno') ...[
+                      if (carrito.descuentoTipo != 'ninguno') ...[
                         const SizedBox(height: 4),
                         Text(
-                          _tipoDescuento == 'porcentaje'
-                              ? 'Descuento: ${_descuentoPorcentaje.toStringAsFixed(1)}% (- \$${descuentoAplicado.toStringAsFixed(2)})'
-                              : 'Descuento: - \$${_descuentoMontoFijo.toStringAsFixed(2)}',
+                          carrito.descuentoTipo == 'porcentaje'
+                              ? 'Descuento: ${carrito.descuentoValor.toStringAsFixed(1)}% (- \$${descuentoAplicado.toStringAsFixed(2)})'
+                              : 'Descuento: - \$${descuentoAplicado.toStringAsFixed(2)}',
                           style: const TextStyle(color: Colors.green, fontSize: 13),
                         ),
                       ],
@@ -251,6 +244,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                               precioUnitario: item.precio,
                               precioBase: item.precioBase,
                               imagen: item.imagen,
+                              descuentoLineaTipo: item.descuentoLineaTipo,
+                              descuentoLineaValor: item.descuentoLineaValor,
                             )).toList();
 
                             final result = await Navigator.push<bool>(
@@ -258,6 +253,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                               MaterialPageRoute(
                                 builder: (_) => CotizacionFormScreen(
                                   itemsIniciales: items,
+                                  descuentoGlobalTipoInicial: carrito.descuentoTipo,
+                                  descuentoGlobalValorInicial: carrito.descuentoValor,
                                 ),
                               ),
                             );
@@ -297,9 +294,10 @@ class _CarritoScreenState extends State<CarritoScreen> {
   }
 
   void _mostrarModalDescuento(BuildContext context) {
-    String tipo = _tipoDescuento;
-    double porcentaje = _descuentoPorcentaje;
-    double montoFijo = _descuentoMontoFijo;
+    final carrito = context.read<CarritoProvider>();
+    String tipo = carrito.descuentoTipo;
+    double porcentaje = tipo == 'porcentaje' ? carrito.descuentoValor : 0.0;
+    double montoFijo = tipo == 'monto' ? carrito.descuentoValor : 0.0;
 
     showDialog(
       context: context,
@@ -395,6 +393,10 @@ class _CarritoScreenState extends State<CarritoScreen> {
               ),
               TextButton(
                 onPressed: () {
+                  final valor = tipo == 'porcentaje'
+                      ? porcentaje
+                      : (tipo == 'monto' ? montoFijo : 0.0);
+                  carrito.setDescuentoGlobal(tipo, valor);
                   setState(() {
                     _tipoDescuento = tipo;
                     _descuentoPorcentaje = porcentaje;
@@ -412,6 +414,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
   }
 
   void _resetearDescuentos() {
+    context.read<CarritoProvider>().limpiarDescuentoGlobal();
     setState(() {
       _tipoDescuento = 'ninguno';
       _descuentoPorcentaje = 0.0;
@@ -488,7 +491,12 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
     final tasas = context.watch<TasasProvider>();
     final item = widget.item;
 
-    final subtotalUsd = item.subtotal;
+    final carrito = context.watch<CarritoProvider>();
+    final idx = carrito.items.indexWhere((i) => i.productoId == item.productoId);
+    final linea = (idx >= 0 && idx < carrito.calculoDescuentos.lineas.length)
+        ? carrito.calculoDescuentos.lineas[idx]
+        : null;
+    final subtotalUsd = linea?.totalLinea ?? item.subtotal;
     final subtotalBs = subtotalUsd * tasas.tasaParalelo;
     final subtotalEqBcv = subtotalUsd * tasas.tasaParalelo / (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
 
@@ -590,6 +598,20 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                         ),
                       ),
                     ),
+                    TextButton(
+                      onPressed: () => _editarDescuentoLinea(context, item),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(40, 20),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        item.descuentoLineaTipo == 'ninguno'
+                            ? 'Desc.'
+                            : 'Desc. ${item.descuentoLineaTipo == 'porcentaje' ? '${item.descuentoLineaValor.toStringAsFixed(1)}%' : '\$${item.descuentoLineaValor.toStringAsFixed(2)}'}',
+                        style: const TextStyle(fontSize: 11, color: Colors.blue),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -652,6 +674,67 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
         ],
       ),
     );
+  }
+
+  Future<void> _editarDescuentoLinea(BuildContext context, ItemCarrito item) async {
+    final carrito = context.read<CarritoProvider>();
+    String tipo = item.descuentoLineaTipo;
+    double valor = item.descuentoLineaValor;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('Descuento: ${item.nombre}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: (tipo == 'porcentaje' || tipo == 'monto') ? tipo : 'ninguno',
+                decoration: const InputDecoration(labelText: 'Tipo'),
+                items: const [
+                  DropdownMenuItem(value: 'ninguno', child: Text('Sin descuento')),
+                  DropdownMenuItem(value: 'porcentaje', child: Text('Porcentaje (%)')),
+                  DropdownMenuItem(value: 'monto', child: Text('Monto (USD)')),
+                ],
+                onChanged: (v) {
+                  setDialogState(() {
+                    tipo = v ?? 'ninguno';
+                    if (tipo == 'ninguno') valor = 0;
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                initialValue: valor > 0 ? valor.toString() : '',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                enabled: tipo != 'ninguno',
+                decoration: InputDecoration(
+                  labelText: tipo == 'porcentaje' ? 'Porcentaje' : 'Monto en USD',
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (v) {
+                  final parsed = double.tryParse(v.replaceAll(',', '.'));
+                  if (parsed != null) valor = parsed;
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Aplicar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == true) {
+      carrito.actualizarDescuentoLinea(item.productoId, tipo, valor);
+    }
   }
 
   // ============================================================
@@ -822,6 +905,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                               precioBase: item.precioBase,
                               imagen: item.imagen,
                               cantidad: cant,
+                              descuentoLineaTipo: item.descuentoLineaTipo,
+                              descuentoLineaValor: item.descuentoLineaValor,
                             );
                             final messenger = ScaffoldMessenger.of(context);
                             Navigator.of(sheetContext).pop();

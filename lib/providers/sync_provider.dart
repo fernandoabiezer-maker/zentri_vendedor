@@ -169,15 +169,21 @@ class SyncProvider extends ChangeNotifier {
       }
 
       final itemsData = payload['items'] as List? ?? [];
-      final items = itemsData.map((i) => ItemCarrito(
-        productoId: i['id'] ?? 0,
-        nombre: i['nombre'] ?? 'Producto',
-        cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
-        precio: (i['precio_venta'] as num?)?.toDouble() ?? 0.0,
-        precioBase: (i['precio_venta'] as num?)?.toDouble(),
-        codigo: i['codigo'] ?? '',
-        imagen: i['imagen'] ?? '',
-      )).toList();
+      final items = itemsData.map((i) {
+        final baseLista = ((i['precio_lista'] ?? i['precio_venta']) as num?)?.toDouble() ?? 0.0;
+        final tasa = (i['tasa'] as num?)?.toDouble() ?? 0.0;
+        return ItemCarrito(
+          productoId: i['id'] ?? 0,
+          nombre: i['nombre'] ?? 'Producto',
+          cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
+          precio: baseLista * (1.0 + tasa),
+          precioBase: baseLista,
+          codigo: i['codigo'] ?? '',
+          imagen: i['imagen'] ?? '',
+          descuentoLineaTipo: (i['descuento_linea_tipo'] ?? 'ninguno').toString(),
+          descuentoLineaValor: (i['descuento_linea_valor'] as num?)?.toDouble() ?? 0.0,
+        );
+      }).toList();
 
       final result = await _ventaService.finalizarVenta(
         items: items,
@@ -190,6 +196,8 @@ class SyncProvider extends ChangeNotifier {
         usuarioNombre: usuarioNombre,
         pagoMixtoDetalle: _extraerPagoMixto(payload),
         planCuotas: _extraerPlanCuotas(payload),
+        descuentoGlobalTipo: (payload['descuento_global_tipo'] ?? 'ninguno').toString(),
+        descuentoGlobalValor: (payload['descuento_global_valor'] as num?)?.toDouble() ?? 0.0,
       );
 
       if (result['ok'] == true) {
@@ -231,15 +239,21 @@ class SyncProvider extends ChangeNotifier {
         try {
           final payload = jsonDecode(venta.payload) as Map<String, dynamic>;
           final itemsData = payload['items'] as List? ?? [];
-          final items = itemsData.map((i) => ItemCarrito(
-            productoId: i['id'] ?? 0,
-            nombre: i['nombre'] ?? 'Producto',
-            cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
-            precio: (i['precio_venta'] as num?)?.toDouble() ?? 0.0,
-            precioBase: (i['precio_venta'] as num?)?.toDouble(),
-            codigo: i['codigo'] ?? '',
-            imagen: i['imagen'] ?? '',
-          )).toList();
+          final items = itemsData.map((i) {
+            final baseLista = ((i['precio_lista'] ?? i['precio_venta']) as num?)?.toDouble() ?? 0.0;
+            final tasa = (i['tasa'] as num?)?.toDouble() ?? 0.0;
+            return ItemCarrito(
+              productoId: i['id'] ?? 0,
+              nombre: i['nombre'] ?? 'Producto',
+              cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
+              precio: baseLista * (1.0 + tasa),
+              precioBase: baseLista,
+              codigo: i['codigo'] ?? '',
+              imagen: i['imagen'] ?? '',
+              descuentoLineaTipo: (i['descuento_linea_tipo'] ?? 'ninguno').toString(),
+              descuentoLineaValor: (i['descuento_linea_valor'] as num?)?.toDouble() ?? 0.0,
+            );
+          }).toList();
 
           final result = await _ventaService.finalizarVenta(
             items: items,
@@ -252,6 +266,8 @@ class SyncProvider extends ChangeNotifier {
             usuarioNombre: usuarioNombre,
             pagoMixtoDetalle: _extraerPagoMixto(payload),
             planCuotas: _extraerPlanCuotas(payload),
+            descuentoGlobalTipo: (payload['descuento_global_tipo'] ?? 'ninguno').toString(),
+            descuentoGlobalValor: (payload['descuento_global_valor'] as num?)?.toDouble() ?? 0.0,
           );
 
           if (result['ok'] == true) {
@@ -321,15 +337,23 @@ class SyncProvider extends ChangeNotifier {
     try {
       final payload = jsonDecode(cotizacion.payload) as Map<String, dynamic>;
       final itemsData = payload['items'] as List? ?? [];
-      final items = itemsData.map((i) => ItemCotizacion(
-        id: i['id'] ?? 0,
-        nombre: i['nombre'] ?? 'Producto',
-        codigo: i['codigo'] ?? '',
-        cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
-        precioUnitario: ((i['precio_final'] ?? i['precio_unitario']) as num?)?.toDouble() ?? 0.0,
-        precioBase: (i['precio_unitario'] as num?)?.toDouble(),
-        imagen: i['imagen'],
-      )).toList();
+      final items = itemsData.map((i) {
+        final baseLista = ((i['precio_lista'] ?? i['precio_unitario']) as num?)?.toDouble() ?? 0.0;
+        final baseNeta = (i['precio_unitario'] as num?)?.toDouble() ?? 0.0;
+        final finalNeta = ((i['precio_final'] ?? i['precio_unitario']) as num?)?.toDouble() ?? 0.0;
+        final tasa = (baseNeta > 0 && finalNeta > 0) ? (finalNeta / baseNeta) - 1.0 : 0.0;
+        return ItemCotizacion(
+          id: i['id'] ?? 0,
+          nombre: i['nombre'] ?? 'Producto',
+          codigo: i['codigo'] ?? '',
+          cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
+          precioUnitario: baseLista * (1.0 + tasa),
+          precioBase: baseLista,
+          imagen: i['imagen'],
+          descuentoLineaTipo: (i['descuento_linea_tipo'] ?? 'ninguno').toString(),
+          descuentoLineaValor: (i['descuento_linea_valor'] as num?)?.toDouble() ?? 0.0,
+        );
+      }).toList();
 
       final cotizacionId = payload['id'] as int?;
       Map<String, dynamic> result;
@@ -347,6 +371,8 @@ class SyncProvider extends ChangeNotifier {
           ivaPorcentaje: (payload['iva_porcentaje'] ?? 16.0).toDouble(),
           metodoPago: payload['metodo_pago'] ?? 'Contado',
           items: items,
+          descuentoGlobalTipo: (payload['descuento_global_tipo'] ?? 'ninguno').toString(),
+          descuentoGlobalValor: (payload['descuento_global_valor'] as num?)?.toDouble() ?? 0.0,
         );
       } else {
         result = await _cotizacionService.guardarCotizacion(
@@ -361,6 +387,8 @@ class SyncProvider extends ChangeNotifier {
           ivaPorcentaje: (payload['iva_porcentaje'] ?? 16.0).toDouble(),
           metodoPago: payload['metodo_pago'] ?? 'Contado',
           items: items,
+          descuentoGlobalTipo: (payload['descuento_global_tipo'] ?? 'ninguno').toString(),
+          descuentoGlobalValor: (payload['descuento_global_valor'] as num?)?.toDouble() ?? 0.0,
         );
       }
 
@@ -389,15 +417,23 @@ class SyncProvider extends ChangeNotifier {
         try {
           final payload = jsonDecode(cotizacion.payload) as Map<String, dynamic>;
           final itemsData = payload['items'] as List? ?? [];
-          final items = itemsData.map((i) => ItemCotizacion(
-            id: i['id'] ?? 0,
-            nombre: i['nombre'] ?? 'Producto',
-            codigo: i['codigo'] ?? '',
-            cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
-            precioUnitario: ((i['precio_final'] ?? i['precio_unitario']) as num?)?.toDouble() ?? 0.0,
-            precioBase: (i['precio_unitario'] as num?)?.toDouble(),
-            imagen: i['imagen'],
-          )).toList();
+          final items = itemsData.map((i) {
+            final baseLista = ((i['precio_lista'] ?? i['precio_unitario']) as num?)?.toDouble() ?? 0.0;
+            final baseNeta = (i['precio_unitario'] as num?)?.toDouble() ?? 0.0;
+            final finalNeta = ((i['precio_final'] ?? i['precio_unitario']) as num?)?.toDouble() ?? 0.0;
+            final tasa = (baseNeta > 0 && finalNeta > 0) ? (finalNeta / baseNeta) - 1.0 : 0.0;
+            return ItemCotizacion(
+              id: i['id'] ?? 0,
+              nombre: i['nombre'] ?? 'Producto',
+              codigo: i['codigo'] ?? '',
+              cantidad: (i['cantidad'] as num?)?.toDouble() ?? 1.0,
+              precioUnitario: baseLista * (1.0 + tasa),
+              precioBase: baseLista,
+              imagen: i['imagen'],
+              descuentoLineaTipo: (i['descuento_linea_tipo'] ?? 'ninguno').toString(),
+              descuentoLineaValor: (i['descuento_linea_valor'] as num?)?.toDouble() ?? 0.0,
+            );
+          }).toList();
 
           final cotizacionId = payload['id'] as int?;
           Map<String, dynamic> result;
@@ -415,6 +451,8 @@ class SyncProvider extends ChangeNotifier {
               ivaPorcentaje: (payload['iva_porcentaje'] ?? 16.0).toDouble(),
               metodoPago: payload['metodo_pago'] ?? 'Contado',
               items: items,
+              descuentoGlobalTipo: (payload['descuento_global_tipo'] ?? 'ninguno').toString(),
+              descuentoGlobalValor: (payload['descuento_global_valor'] as num?)?.toDouble() ?? 0.0,
             );
           } else {
             result = await _cotizacionService.guardarCotizacion(
@@ -429,6 +467,8 @@ class SyncProvider extends ChangeNotifier {
               ivaPorcentaje: (payload['iva_porcentaje'] ?? 16.0).toDouble(),
               metodoPago: payload['metodo_pago'] ?? 'Contado',
               items: items,
+              descuentoGlobalTipo: (payload['descuento_global_tipo'] ?? 'ninguno').toString(),
+              descuentoGlobalValor: (payload['descuento_global_valor'] as num?)?.toDouble() ?? 0.0,
             );
           }
 

@@ -617,6 +617,30 @@ class CuentasPorCobrarProvider extends ChangeNotifier {
   }
 
   // ============================================================
+  // ANULAR ABONO (solo admin/gerente)
+  // ============================================================
+  Future<Map<String, dynamic>> anularAbono({
+    required int abonoId,
+    required String motivoAnulacion,
+  }) async {
+    final motivo = motivoAnulacion.trim();
+    if (motivo.isEmpty) {
+      return {'ok': false, 'mensaje': 'Indica el motivo de la anulación'};
+    }
+    final result = await _service.anularAbono(
+      abonoId: abonoId,
+      motivoAnulacion: motivo,
+    );
+    if (result['ok'] == true) {
+      if (_clienteSeleccionado != null) {
+        await cargarDetalleCliente(_clienteSeleccionado!.id);
+      }
+      notifyListeners();
+    }
+    return result;
+  }
+
+  // ============================================================
   // REGISTRAR ABONO
   // ============================================================
   Future<Map<String, dynamic>> registrarAbono({

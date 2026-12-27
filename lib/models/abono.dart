@@ -8,6 +8,10 @@ class Abono {
   final String? referencia;
   final String fecha;
   final String? usuarioNombre;
+  final int anulado;
+  final String? motivoAnulacion;
+  final String? anuladoPor;
+  final String? anuladoEn;
 
   Abono({
     required this.id,
@@ -19,6 +23,10 @@ class Abono {
     this.referencia,
     required this.fecha,
     this.usuarioNombre,
+    this.anulado = 0,
+    this.motivoAnulacion,
+    this.anuladoPor,
+    this.anuladoEn,
   });
 
   factory Abono.fromJson(Map<String, dynamic> json) {
@@ -33,6 +41,10 @@ class Abono {
       referencia: json['referencia'],
       fecha: json['fecha'] ?? '',
       usuarioNombre: json['usuario_nombre'],
+      anulado: int.tryParse('${json['anulado'] ?? 0}') ?? 0,
+      motivoAnulacion: json['motivo_anulacion'],
+      anuladoPor: json['anulado_por'],
+      anuladoEn: json['anulado_en'],
     );
   }
 
@@ -50,6 +62,10 @@ class Abono {
       'referencia': referencia,
       'fecha': fecha,
       'usuario_nombre': usuarioNombre,
+      'anulado': anulado,
+      'motivo_anulacion': motivoAnulacion,
+      'anulado_por': anuladoPor,
+      'anulado_en': anuladoEn,
     };
   }
 }

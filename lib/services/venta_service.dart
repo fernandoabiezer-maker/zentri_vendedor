@@ -3,6 +3,7 @@ import 'package:zentri_vendedor/models/item_carrito.dart';
 import 'package:zentri_vendedor/models/venta.dart';
 import 'package:zentri_vendedor/services/api_dio.dart';
 import 'package:zentri_vendedor/utils/logger.dart';
+import 'package:zentri_vendedor/utils/descuento_venta.dart';
 
 class VentaService {
   /// Dio compartido con interceptor global de 401.
@@ -20,21 +21,23 @@ class VentaService {
     String? idLocal,
     Map<String, double>? pagoMixtoDetalle,
     Map<String, dynamic>? planCuotas,
+    String descuentoGlobalTipo = 'ninguno',
+    double descuentoGlobalValor = 0,
   }) async {
     final payload = {
-      'items': items.map((item) => {
-        'id': item.productoId,
-        'nombre': item.nombre,
-        'cantidad': item.cantidad,
-        'precio_venta': item.precioParaVenta,
-        'costo_actual': 0,
-      }).toList(),
+      'items': DescuentoVenta.itemsPayload(
+        items: items,
+        globalTipo: descuentoGlobalTipo,
+        globalValor: descuentoGlobalValor,
+      ),
       'cliente_id': clienteId,
       'tipo_venta': tipoVenta,
       'dias_credito': diasCredito,
       'metodo_pago': metodoPago,
       'referencia': referencia,
       'usuario_nombre': usuarioNombre,
+      'descuento_global_tipo': descuentoGlobalTipo,
+      'descuento_global_valor': descuentoGlobalValor,
     };
 
     // Clave de idempotencia: el servidor puede descartar reintentos duplicados.

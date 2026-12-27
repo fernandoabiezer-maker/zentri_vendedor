@@ -13,6 +13,7 @@ import 'package:zentri_vendedor/services/venta_service.dart';
 import 'package:zentri_vendedor/services/pdf_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:zentri_vendedor/utils/logger.dart';
+import 'package:zentri_vendedor/utils/descuento_venta.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -605,19 +606,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final idLocal = 'LOCAL-${DateTime.now().millisecondsSinceEpoch}';
     final payload = {
       'id_local': idLocal,
-      'items': carrito.items.map((item) => {
-        'id': item.productoId,
-        'nombre': item.nombre,
-        'cantidad': item.cantidad,
-        'precio_venta': item.precioParaVenta,
-        'costo_actual': 0,
-      }).toList(),
+      'items': DescuentoVenta.itemsPayload(
+        items: carrito.items,
+        globalTipo: carrito.descuentoTipo,
+        globalValor: carrito.descuentoValor,
+      ),
       'cliente_id': _clienteSeleccionado!.id!,
       'tipo_venta': _tipoVenta,
       'dias_credito': _tipoVenta == 'credito' ? _diasCredito : 0,
       'metodo_pago': _tipoVenta == 'credito' ? 'credito' : _metodoPago,
       'referencia': _referencia,
       'usuario_nombre': usuarioNombre,
+      'descuento_global_tipo': carrito.descuentoTipo,
+      'descuento_global_valor': carrito.descuentoValor,
     };
     if (pagoMixtoDetalle != null && pagoMixtoDetalle.isNotEmpty) {
       payload['pago_mixto_detalle'] = pagoMixtoDetalle;
@@ -658,6 +659,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         idLocal: idLocal,
         pagoMixtoDetalle: pagoMixtoDetalle,
         planCuotas: planCuotas,
+        descuentoGlobalTipo: carrito.descuentoTipo,
+        descuentoGlobalValor: carrito.descuentoValor,
       );
 
       if (!mounted) return;

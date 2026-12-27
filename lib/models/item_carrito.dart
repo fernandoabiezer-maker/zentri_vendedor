@@ -13,6 +13,10 @@ class ItemCarrito {
   final String? imagen;
   double cantidad;
 
+  /// Descuento de línea: 'ninguno', 'porcentaje' o 'monto'.
+  final String descuentoLineaTipo;
+  final double descuentoLineaValor;
+
   ItemCarrito({
     required this.productoId,
     required this.nombre,
@@ -21,6 +25,8 @@ class ItemCarrito {
     this.precioBase,
     this.imagen,
     this.cantidad = 1.0,
+    this.descuentoLineaTipo = 'ninguno',
+    this.descuentoLineaValor = 0.0,
   });
 
   /// Precio que debe viajar al backend: base si la conocemos.
@@ -37,6 +43,8 @@ class ItemCarrito {
     double? precioBase,
     String? imagen,
     double? cantidad,
+    String? descuentoLineaTipo,
+    double? descuentoLineaValor,
   }) {
     return ItemCarrito(
       productoId: productoId ?? this.productoId,
@@ -46,6 +54,8 @@ class ItemCarrito {
       precioBase: precioBase ?? this.precioBase,
       imagen: imagen ?? this.imagen,
       cantidad: cantidad ?? this.cantidad,
+      descuentoLineaTipo: descuentoLineaTipo ?? this.descuentoLineaTipo,
+      descuentoLineaValor: descuentoLineaValor ?? this.descuentoLineaValor,
     );
   }
 
@@ -58,6 +68,8 @@ class ItemCarrito {
       'precioBase': precioBase,
       'imagen': imagen,
       'cantidad': cantidad,
+      'descuentoLineaTipo': descuentoLineaTipo,
+      'descuentoLineaValor': descuentoLineaValor,
     };
   }
 
@@ -70,6 +82,8 @@ class ItemCarrito {
       precioBase: (json['precioBase'] as num?)?.toDouble(),
       imagen: json['imagen'],
       cantidad: (json['cantidad'] as num?)?.toDouble() ?? 1.0,
+      descuentoLineaTipo: (json['descuentoLineaTipo'] ?? 'ninguno').toString(),
+      descuentoLineaValor: (json['descuentoLineaValor'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
