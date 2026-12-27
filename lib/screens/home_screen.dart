@@ -21,6 +21,7 @@ import 'package:zentri_vendedor/providers/cotizacion_provider.dart';
 import 'package:zentri_vendedor/providers/cuentas_por_cobrar_provider.dart';
 import 'package:zentri_vendedor/providers/notificaciones_cobro_provider.dart';
 import 'package:zentri_vendedor/screens/notificaciones_cobro_screen.dart';
+import 'package:zentri_vendedor/screens/escaner_caja_screen.dart';
 import 'package:zentri_vendedor/utils/logger.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -390,6 +391,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   foregroundColor: Colors.white,
                 ),
                 child: const Text('Ver Catálogo', style: TextStyle(fontSize: 18)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const EscanerCajaScreen()),
+                  );
+                },
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Escanear para caja', style: TextStyle(fontSize: 17)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0f766e),
+                  foregroundColor: Colors.white,
+                ),
               ),
             ),
             const SizedBox(height: 10),
