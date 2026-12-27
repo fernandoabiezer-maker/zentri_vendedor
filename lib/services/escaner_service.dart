@@ -25,6 +25,26 @@ class EscanerService {
     }
   }
 
+  Future<Map<String, dynamic>> buscarProducto(String codigo) async {
+    try {
+      final response = await _dio.get(
+        '/api/escaner/producto',
+        queryParameters: {'codigo': codigo},
+        options: Options(validateStatus: (s) => s != null && s < 500),
+      );
+      if ((response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+      final body = response.data;
+      return {
+        'ok': false,
+        'mensaje': body is Map ? (body['mensaje'] ?? 'Producto no encontrado') : 'Producto no encontrado',
+      };
+    } catch (e) {
+      return {'ok': false, 'mensaje': 'Error de conexión: $e'};
+    }
+  }
+
   Future<Map<String, dynamic>> enviarCodigo({
     required String token,
     required String codigo,

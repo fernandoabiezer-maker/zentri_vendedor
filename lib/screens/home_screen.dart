@@ -405,7 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
                 icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Escanear para caja', style: TextStyle(fontSize: 17)),
+                label: const Text('Escanear con teléfono', style: TextStyle(fontSize: 17)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF0f766e),
                   foregroundColor: Colors.white,
