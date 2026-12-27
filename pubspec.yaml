@@ -1,7 +1,7 @@
 name: zentri_vendedor
 description: "App móvil para vendedores de HIFERCO - Zentri"
 publish_to: 'none'
-version: 1.0.9+10
+version: 1.0.10+11
 
 environment:
   sdk: ^3.5.3
@@ -26,7 +26,7 @@ dependencies:
   geolocator: ^10.1.0        # ✅ VERSIÓN ESTABLE
   auto_size_text: ^3.0.0
   connectivity_plus: 5.0.2
-  mobile_scanner: ^5.2.3
+  mobile_scanner: ^6.0.11
 
 dev_dependencies:
   flutter_test:

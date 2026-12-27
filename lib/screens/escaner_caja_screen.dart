@@ -15,6 +15,9 @@ class EscanerCajaScreen extends StatefulWidget {
 class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   final EscanerService _service = EscanerService();
   final TextEditingController _codigoController = TextEditingController();
+  late final MobileScannerController _camController = MobileScannerController(
+    cameraResolution: const Size(1280, 720),
+  );
   String? _modo; // 'app' = carrito local | 'caja' = caja web
   String? _token;
   String? _codigoCaja;
@@ -26,6 +29,7 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   @override
   void dispose() {
     _codigoController.dispose();
+    _camController.dispose();
     super.dispose();
   }
 
@@ -83,6 +87,43 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
       _vinculando = false;
       _estado = 'Elige dónde facturar.';
     });
+  }
+
+  Future<void> _pedirCodigoManual() async {
+    final ctrl = TextEditingController();
+    final codigo = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Escribir código manual'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.text,
+          decoration: const InputDecoration(
+            labelText: 'Código o identificador',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (v) => Navigator.pop(dialogContext, v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, ctrl.text.trim()),
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (!mounted || codigo == null || codigo.isEmpty) return;
+    if (_modo == 'app') {
+      await _enviarCodigoLocal(codigo);
+    } else if (_modo == 'caja' && _token != null) {
+      await _enviarCodigo(codigo);
+    }
   }
 
   Future<void> _enviarCodigoLocal(String codigo) async {
@@ -166,6 +207,12 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         backgroundColor: const Color(0xFF1e293b),
         foregroundColor: Colors.white,
         actions: [
+          if (_modo == 'app' || (_modo == 'caja' && _token != null))
+            IconButton(
+              tooltip: 'Linterna',
+              icon: const Icon(Icons.flashlight_on),
+              onPressed: () => _camController.toggleTorch(),
+            ),
           if (_modo != null)
             IconButton(
               tooltip: 'Cambiar modo',
@@ -275,7 +322,9 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
       children: [
         Expanded(
           child: MobileScanner(
+            controller: _camController,
             onDetect: _onDetect,
+            errorBuilder: (context, error, child) => _buildCameraError(error),
           ),
         ),
         Container(
@@ -297,10 +346,49 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
               ),
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: _pedirCodigoManual,
+                icon: const Icon(Icons.keyboard, color: Colors.white, size: 18),
+                label: const Text(
+                  'Escribir código manual',
+                  style: TextStyle(color: Colors.white, decoration: TextDecoration.underline),
+                ),
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCameraError(MobileScannerException error) {
+    final detalle = error.errorDetails?.message;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.no_photography, size: 56, color: Colors.white70),
+            const SizedBox(height: 10),
+            Text(
+              'No se pudo activar la cámara (${error.errorCode.name}).',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+            if (detalle != null && detalle.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(detalle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ],
+            const SizedBox(height: 10),
+            ElevatedButton(
+              onPressed: () => _camController.start(),
+              child: const Text('Reintentar cámara'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -367,6 +455,25 @@ class _QrVinculacionScreen extends StatefulWidget {
 
 class _QrVinculacionScreenState extends State<_QrVinculacionScreen> {
   bool _encontrado = false;
+  final TextEditingController _manualCtrl = TextEditingController();
+  late final MobileScannerController _qrController = MobileScannerController(
+    cameraResolution: const Size(1280, 720),
+    formats: const [BarcodeFormat.qrCode],
+  );
+
+  @override
+  void dispose() {
+    _manualCtrl.dispose();
+    _qrController.dispose();
+    super.dispose();
+  }
+
+  void _usarCodigoManual() {
+    final code = _manualCtrl.text.trim();
+    if (code.isEmpty) return;
+    _encontrado = true;
+    Navigator.pop(context, code);
+  }
 
   void _onDetect(BarcodeCapture capture) {
     if (_encontrado) return;
@@ -388,21 +495,69 @@ class _QrVinculacionScreenState extends State<_QrVinculacionScreen> {
         title: const Text('Escanear QR de la caja'),
         backgroundColor: const Color(0xFF1e293b),
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Linterna',
+            icon: const Icon(Icons.flashlight_on),
+            onPressed: () => _qrController.toggleTorch(),
+          ),
+        ],
       ),
       body: Stack(
         children: [
-          MobileScanner(onDetect: _onDetect),
+          MobileScanner(
+            controller: _qrController,
+            onDetect: _onDetect,
+            errorBuilder: (context, error, child) => Center(
+              child: Text(
+                'No se pudo activar la cámara (${error.errorCode.name}).',
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: Container(
-              color: Colors.black.withOpacity(0.65),
+              color: Colors.black.withOpacity(0.75),
               padding: const EdgeInsets.all(14),
-              child: const Text(
-                'Apunta al QR que muestra la caja web en “Usar mi teléfono como escáner”.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 13),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Apunta al QR que muestra la caja web. Si no lo detecta, escribe el código aquí.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _manualCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                          style: const TextStyle(fontSize: 18),
+                          maxLength: 6,
+                          decoration: const InputDecoration(
+                            hintText: 'Código de 6 dígitos',
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                            counterText: '',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: _usarCodigoManual,
+                        child: const Text('Vincular'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
