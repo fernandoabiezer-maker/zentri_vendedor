@@ -5,6 +5,7 @@ import 'package:zentri_vendedor/providers/carrito_provider.dart';
 import 'package:zentri_vendedor/providers/tasas_provider.dart';
 import 'package:zentri_vendedor/providers/configuracion_provider.dart';
 import 'package:zentri_vendedor/screens/checkout_screen.dart';
+import 'package:zentri_vendedor/screens/escaner_caja_screen.dart';
 import 'package:zentri_vendedor/screens/cotizacion_form_screen.dart';
 import 'package:zentri_vendedor/models/item_carrito.dart';
 import 'package:zentri_vendedor/models/item_cotizacion.dart';
@@ -12,7 +13,8 @@ import 'package:zentri_vendedor/models/item_cotizacion.dart';
 const double kCantidadMinima = 0.001;
 
 class CarritoScreen extends StatefulWidget {
-  const CarritoScreen({super.key});
+  final bool fromScanner;
+  const CarritoScreen({super.key, this.fromScanner = false});
 
   @override
   State<CarritoScreen> createState() => _CarritoScreenState();
@@ -22,6 +24,18 @@ class _CarritoScreenState extends State<CarritoScreen> {
   double _descuentoPorcentaje = 0.0;
   double _descuentoMontoFijo = 0.0;
   String _tipoDescuento = 'ninguno';
+
+  void _seguirEscaneando(BuildContext context) {
+    if (widget.fromScanner) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (_) => const EscanerCajaScreen(initialMode: 'app')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +50,9 @@ class _CarritoScreenState extends State<CarritoScreen> {
     final descuentoAplicado = carrito.calculoDescuentos.descuentoGlobal;
     final totalUsd = totalConDescuento;
     final totalBs = totalConDescuento * tasas.tasaParalelo;
-    final totalEqBcv = totalConDescuento * tasas.tasaParalelo / (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
+    final totalEqBcv = totalConDescuento *
+        tasas.tasaParalelo /
+        (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
 
     return Scaffold(
       appBar: AppBar(
@@ -45,6 +61,11 @@ class _CarritoScreenState extends State<CarritoScreen> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
+            icon: const Icon(Icons.qr_code_scanner),
+            tooltip: 'Seguir escaneando',
+            onPressed: () => _seguirEscaneando(context),
+          ),
+          IconButton(
             icon: const Icon(Icons.delete_outline),
             onPressed: () {
               if (carrito.items.isNotEmpty) {
@@ -52,7 +73,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                   context: context,
                   builder: (_) => AlertDialog(
                     title: const Text('Vaciar carrito'),
-                    content: const Text('¿Seguro que quieres eliminar todos los productos?'),
+                    content: const Text(
+                        '¿Seguro que quieres eliminar todos los productos?'),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context),
@@ -64,7 +86,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           _resetearDescuentos();
                           Navigator.pop(context);
                         },
-                        child: const Text('Vaciar', style: TextStyle(color: Colors.red)),
+                        child: const Text('Vaciar',
+                            style: TextStyle(color: Colors.red)),
                       ),
                     ],
                   ),
@@ -75,20 +98,27 @@ class _CarritoScreenState extends State<CarritoScreen> {
         ],
       ),
       body: carrito.items.isEmpty
-          ? const Center(
+          ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.shopping_cart_outlined, size: 80, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Text(
+                  const Icon(Icons.shopping_cart_outlined,
+                      size: 80, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text(
                     'Tu carrito está vacío',
                     style: TextStyle(fontSize: 18, color: Colors.grey),
                   ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Agrega productos desde el catálogo',
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Agrega productos desde el catálogo o escanea con la cámara',
                     style: TextStyle(fontSize: 14, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 18),
+                  ElevatedButton.icon(
+                    onPressed: () => _seguirEscaneando(context),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Escanear productos'),
                   ),
                 ],
               ),
@@ -97,7 +127,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
               children: [
                 Expanded(
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     itemCount: carrito.items.length,
                     itemBuilder: (context, index) {
                       final item = carrito.items[index];
@@ -129,7 +160,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: () => _mostrarModalDescuento(context),
-                              icon: const Icon(Icons.local_offer_outlined, size: 18),
+                              icon: const Icon(Icons.local_offer_outlined,
+                                  size: 18),
                               label: const Text('Aplicar descuento'),
                               style: OutlinedButton.styleFrom(
                                 side: BorderSide(color: color),
@@ -139,7 +171,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           ),
                           if (carrito.descuentoTipo != 'ninguno')
                             IconButton(
-                              icon: const Icon(Icons.close, size: 18, color: Colors.red),
+                              icon: const Icon(Icons.close,
+                                  size: 18, color: Colors.red),
                               onPressed: _resetearDescuentos,
                               tooltip: 'Quitar descuento',
                             ),
@@ -151,7 +184,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           carrito.descuentoTipo == 'porcentaje'
                               ? 'Descuento: ${carrito.descuentoValor.toStringAsFixed(1)}% (- \$${descuentoAplicado.toStringAsFixed(2)})'
                               : 'Descuento: - \$${descuentoAplicado.toStringAsFixed(2)}',
-                          style: const TextStyle(color: Colors.green, fontSize: 13),
+                          style: const TextStyle(
+                              color: Colors.green, fontSize: 13),
                         ),
                       ],
                       const SizedBox(height: 8),
@@ -185,7 +219,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           ),
                           Text(
                             '${totalBs.toStringAsFixed(2)} Bs',
-                            style: const TextStyle(fontSize: 14, color: Colors.black87),
+                            style: const TextStyle(
+                                fontSize: 14, color: Colors.black87),
                           ),
                         ],
                       ),
@@ -199,18 +234,40 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           ),
                           Text(
                             '${totalEqBcv.toStringAsFixed(2)} Eq BCV',
-                            style: const TextStyle(fontSize: 14, color: Colors.black87),
+                            style: const TextStyle(
+                                fontSize: 14, color: Colors.black87),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 46,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _seguirEscaneando(context),
+                          icon: const Icon(Icons.qr_code_scanner),
+                          label: const Text(
+                            'Seguir escaneando',
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: color, width: 2),
+                            foregroundColor: color,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       SizedBox(
                         height: 50,
                         child: ElevatedButton(
                           onPressed: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+                              MaterialPageRoute(
+                                  builder: (_) => const CheckoutScreen()),
                             );
                           },
                           style: ElevatedButton.styleFrom(
@@ -236,25 +293,31 @@ class _CarritoScreenState extends State<CarritoScreen> {
                         height: 50,
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final items = carrito.items.map((item) => ItemCotizacion(
-                              id: item.productoId,
-                              nombre: item.nombre,
-                              codigo: item.codigo,
-                              cantidad: item.cantidad,
-                              precioUnitario: item.precio,
-                              precioBase: item.precioBase,
-                              imagen: item.imagen,
-                              descuentoLineaTipo: item.descuentoLineaTipo,
-                              descuentoLineaValor: item.descuentoLineaValor,
-                            )).toList();
+                            final items = carrito.items
+                                .map((item) => ItemCotizacion(
+                                      id: item.productoId,
+                                      nombre: item.nombre,
+                                      codigo: item.codigo,
+                                      cantidad: item.cantidad,
+                                      precioUnitario: item.precio,
+                                      precioBase: item.precioBase,
+                                      imagen: item.imagen,
+                                      descuentoLineaTipo:
+                                          item.descuentoLineaTipo,
+                                      descuentoLineaValor:
+                                          item.descuentoLineaValor,
+                                    ))
+                                .toList();
 
                             final result = await Navigator.push<bool>(
                               context,
                               MaterialPageRoute(
                                 builder: (_) => CotizacionFormScreen(
                                   itemsIniciales: items,
-                                  descuentoGlobalTipoInicial: carrito.descuentoTipo,
-                                  descuentoGlobalValorInicial: carrito.descuentoValor,
+                                  descuentoGlobalTipoInicial:
+                                      carrito.descuentoTipo,
+                                  descuentoGlobalValorInicial:
+                                      carrito.descuentoValor,
                                 ),
                               ),
                             );
@@ -264,7 +327,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('✅ Cotización guardada, carrito vaciado'),
+                                    content: Text(
+                                        '✅ Cotización guardada, carrito vaciado'),
                                     backgroundColor: Colors.green,
                                   ),
                                 );
@@ -274,7 +338,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           icon: const Icon(Icons.save_alt),
                           label: const Text(
                             'Guardar como Cotización',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w600),
                           ),
                           style: OutlinedButton.styleFrom(
                             side: BorderSide(color: color, width: 2),
@@ -371,7 +436,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                 if (tipo == 'monto')
                   TextFormField(
                     initialValue: montoFijo > 0 ? montoFijo.toString() : '',
-                    keyboardType: TextInputType.numberWithOptions(decimal: true),
+                    keyboardType:
+                        TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                       labelText: 'Monto fijo (USD)',
                       border: OutlineInputBorder(),
@@ -474,7 +540,9 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
   void _onCantidadChanged() {
     final text = _cantidadController.text.replaceAll(',', '.');
     final parsed = double.tryParse(text);
-    if (parsed != null && parsed >= kCantidadMinima && parsed != widget.item.cantidad) {
+    if (parsed != null &&
+        parsed >= kCantidadMinima &&
+        parsed != widget.item.cantidad) {
       final carrito = context.read<CarritoProvider>();
       carrito.actualizarCantidad(widget.item.productoId, parsed);
     }
@@ -492,13 +560,16 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
     final item = widget.item;
 
     final carrito = context.watch<CarritoProvider>();
-    final idx = carrito.items.indexWhere((i) => i.productoId == item.productoId);
+    final idx =
+        carrito.items.indexWhere((i) => i.productoId == item.productoId);
     final linea = (idx >= 0 && idx < carrito.calculoDescuentos.lineas.length)
         ? carrito.calculoDescuentos.lineas[idx]
         : null;
     final subtotalUsd = linea?.totalLinea ?? item.subtotal;
     final subtotalBs = subtotalUsd * tasas.tasaParalelo;
-    final subtotalEqBcv = subtotalUsd * tasas.tasaParalelo / (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
+    final subtotalEqBcv = subtotalUsd *
+        tasas.tasaParalelo /
+        (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -523,7 +594,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                     child: Image.network(
                       item.imagen!,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.image, size: 20, color: Colors.grey),
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.image, size: 20, color: Colors.grey),
                     ),
                   )
                 : const Icon(Icons.image, size: 20, color: Colors.grey),
@@ -549,7 +621,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                     IconButton(
                       icon: const Icon(Icons.remove_circle_outline, size: 22),
                       onPressed: () {
-                        final nueva = (item.cantidad - 1.0).clamp(kCantidadMinima, double.infinity);
+                        final nueva = (item.cantidad - 1.0)
+                            .clamp(kCantidadMinima, double.infinity);
                         _actualizarCantidad(nueva);
                       },
                       padding: EdgeInsets.zero,
@@ -559,7 +632,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                       width: 70,
                       child: TextFormField(
                         controller: _cantidadController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                         ],
@@ -570,7 +644,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                         ),
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                         ),
                       ),
                     ),
@@ -584,7 +659,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                     ),
                     const SizedBox(width: 8),
                     TextButton(
-                      onPressed: () => _mostrarBottomSheetEditarPrecio(context, item),
+                      onPressed: () =>
+                          _mostrarBottomSheetEditarPrecio(context, item),
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         minimumSize: const Size(40, 20),
@@ -609,7 +685,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                         item.descuentoLineaTipo == 'ninguno'
                             ? 'Desc.'
                             : 'Desc. ${item.descuentoLineaTipo == 'porcentaje' ? '${item.descuentoLineaValor.toStringAsFixed(1)}%' : '\$${item.descuentoLineaValor.toStringAsFixed(2)}'}',
-                        style: const TextStyle(fontSize: 11, color: Colors.blue),
+                        style:
+                            const TextStyle(fontSize: 11, color: Colors.blue),
                       ),
                     ),
                   ],
@@ -676,7 +753,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
     );
   }
 
-  Future<void> _editarDescuentoLinea(BuildContext context, ItemCarrito item) async {
+  Future<void> _editarDescuentoLinea(
+      BuildContext context, ItemCarrito item) async {
     final carrito = context.read<CarritoProvider>();
     String tipo = item.descuentoLineaTipo;
     double valor = item.descuentoLineaValor;
@@ -689,11 +767,15 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: (tipo == 'porcentaje' || tipo == 'monto') ? tipo : 'ninguno',
+                value: (tipo == 'porcentaje' || tipo == 'monto')
+                    ? tipo
+                    : 'ninguno',
                 decoration: const InputDecoration(labelText: 'Tipo'),
                 items: const [
-                  DropdownMenuItem(value: 'ninguno', child: Text('Sin descuento')),
-                  DropdownMenuItem(value: 'porcentaje', child: Text('Porcentaje (%)')),
+                  DropdownMenuItem(
+                      value: 'ninguno', child: Text('Sin descuento')),
+                  DropdownMenuItem(
+                      value: 'porcentaje', child: Text('Porcentaje (%)')),
                   DropdownMenuItem(value: 'monto', child: Text('Monto (USD)')),
                 ],
                 onChanged: (v) {
@@ -706,10 +788,12 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
               const SizedBox(height: 8),
               TextFormField(
                 initialValue: valor > 0 ? valor.toString() : '',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 enabled: tipo != 'ninguno',
                 decoration: InputDecoration(
-                  labelText: tipo == 'porcentaje' ? 'Porcentaje' : 'Monto en USD',
+                  labelText:
+                      tipo == 'porcentaje' ? 'Porcentaje' : 'Monto en USD',
                   border: const OutlineInputBorder(),
                 ),
                 onChanged: (v) {
@@ -756,10 +840,13 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setStateSheet) {
-            final cantidad = double.tryParse(cantidadTexto.replaceAll(',', '.')) ?? 1.0;
+            final cantidad =
+                double.tryParse(cantidadTexto.replaceAll(',', '.')) ?? 1.0;
             final subtotalUsd = cantidad * precioUnitario;
             final subtotalBs = subtotalUsd * tasas.tasaParalelo;
-            final subtotalEqBcv = subtotalUsd * tasas.tasaParalelo / (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
+            final subtotalEqBcv = subtotalUsd *
+                tasas.tasaParalelo /
+                (tasas.tasaBCV > 0 ? tasas.tasaBCV : 1);
 
             return Padding(
               padding: const EdgeInsets.all(20.0),
@@ -768,7 +855,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                 children: [
                   Text(
                     item.nombre,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
@@ -778,8 +866,11 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                       IconButton(
                         icon: const Icon(Icons.remove_circle_outline, size: 32),
                         onPressed: () {
-                          final actual = double.tryParse(cantidadTexto.replaceAll(',', '.')) ?? 1.0;
-                          final nueva = (actual - 1.0).clamp(kCantidadMinima, double.infinity);
+                          final actual = double.tryParse(
+                                  cantidadTexto.replaceAll(',', '.')) ??
+                              1.0;
+                          final nueva = (actual - 1.0)
+                              .clamp(kCantidadMinima, double.infinity);
                           setStateSheet(() {
                             cantidadTexto = formatCantidad(nueva);
                           });
@@ -790,15 +881,19 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                         child: TextFormField(
                           key: const ValueKey('cantidad_sheet_field'),
                           initialValue: cantidadTexto,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
                           inputFormatters: [
-                            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                            FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9.,]')),
                           ],
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              fontSize: 24, fontWeight: FontWeight.bold),
                           decoration: const InputDecoration(
                             border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                           ),
                           onChanged: (value) {
                             setStateSheet(() {
@@ -810,7 +905,9 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                       IconButton(
                         icon: const Icon(Icons.add_circle_outline, size: 32),
                         onPressed: () {
-                          final actual = double.tryParse(cantidadTexto.replaceAll(',', '.')) ?? 1.0;
+                          final actual = double.tryParse(
+                                  cantidadTexto.replaceAll(',', '.')) ??
+                              1.0;
                           setStateSheet(() {
                             cantidadTexto = formatCantidad(actual + 1.0);
                           });
@@ -829,10 +926,12 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                       Expanded(
                         child: TextFormField(
                           initialValue: precioUnitario.toStringAsFixed(2),
-                          keyboardType: TextInputType.numberWithOptions(decimal: true),
+                          keyboardType:
+                              TextInputType.numberWithOptions(decimal: true),
                           decoration: const InputDecoration(
                             border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                             prefixText: '\$ ',
                           ),
                           onChanged: (value) {
@@ -860,7 +959,8 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                             const Text('Subtotal USD:'),
                             Text(
                               '\$${subtotalUsd.toStringAsFixed(2)}',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -895,7 +995,9 @@ class _CarritoItemWidgetState extends State<_CarritoItemWidget> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () {
-                            final cant = double.tryParse(cantidadTexto.replaceAll(',', '.')) ?? 1.0;
+                            final cant = double.tryParse(
+                                    cantidadTexto.replaceAll(',', '.')) ??
+                                1.0;
                             carrito.eliminarProducto(item.productoId);
                             carrito.agregarProducto(
                               productoId: item.productoId,

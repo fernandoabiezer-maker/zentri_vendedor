@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:zentri_vendedor/services/escaner_service.dart';
 import 'package:zentri_vendedor/providers/carrito_provider.dart';
+import 'package:zentri_vendedor/screens/carrito_screen.dart';
 import 'package:provider/provider.dart';
 
 class EscanerCajaScreen extends StatefulWidget {
-  const EscanerCajaScreen({super.key});
+  final String? initialMode;
+  const EscanerCajaScreen({super.key, this.initialMode});
 
   @override
   State<EscanerCajaScreen> createState() => _EscanerCajaScreenState();
@@ -29,6 +31,25 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   bool _cargandoSesion = false;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialMode == 'app') {
+      _modo = 'app';
+      _estado = 'Facturando en esta app. Escanea un producto.';
+      _limpiarCajaGuardada();
+    }
+  }
+
+  Future<void> _limpiarCajaGuardada() async {
+    final stored = await _service.leerSesion();
+    final token = stored['token'];
+    if (token != null && token.isNotEmpty) {
+      await _service.cerrarSesion(token);
+      await _service.borrarSesion();
+    }
+  }
+
+  @override
   void dispose() {
     _codigoController.dispose();
     _camController.dispose();
@@ -41,10 +62,14 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
 
   Future<void> _vincularConCodigo(String codigo) async {
     if (codigo.length < 4) {
-      setState(() => _estado = 'Escribe el código de 6 dígitos que muestra la caja.');
+      setState(() =>
+          _estado = 'Escribe el código de 6 dígitos que muestra la caja.');
       return;
     }
-    setState(() { _vinculando = true; _estado = 'Vinculando...'; });
+    setState(() {
+      _vinculando = true;
+      _estado = 'Vinculando...';
+    });
     final result = await _service.vincular(codigo);
     if (!mounted || _modo != 'caja') return;
     final ok = result['ok'] == true;
@@ -59,7 +84,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         _token = token;
         _codigoCaja = codigo;
         _escaneandoCaja = false;
-        _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. El vínculo quedó guardado.';
+        _estado =
+            'Caja web ${_codigoCaja ?? ''} vinculada. El vínculo quedó guardado.';
       } else {
         _estado = result['mensaje']?.toString() ?? 'No se pudo vincular.';
       }
@@ -79,12 +105,7 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   Future<void> _elegirModo(String modo) async {
     if (_vinculando) return;
     if (modo == 'app') {
-      final stored = await _service.leerSesion();
-      final token = stored['token'];
-      if (token != null && token.isNotEmpty) {
-        await _service.cerrarSesion(token);
-        await _service.borrarSesion();
-      }
+      await _limpiarCajaGuardada();
       if (!mounted) return;
       setState(() {
         _modo = 'app';
@@ -118,7 +139,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
           _codigoCaja = res['codigo']?.toString() ?? stored['codigo'] ?? '';
           _cargandoSesion = false;
           _escaneandoCaja = false;
-          _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. La cámara se abre solo al facturar.';
+          _estado =
+              'Caja web ${_codigoCaja ?? ''} vinculada. La cámara se abre solo al facturar.';
         });
         return;
       }
@@ -131,7 +153,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
           _token = null;
           _codigoCaja = null;
           _cargandoSesion = false;
-          _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
+          _estado =
+              'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
         });
         return;
       }
@@ -139,7 +162,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         _token = token;
         _codigoCaja = stored['codigo'] ?? '';
         _cargandoSesion = false;
-        _estado = 'No se pudo validar la caja ahora. Abre la cámara para reintentar.';
+        _estado =
+            'No se pudo validar la caja ahora. Abre la cámara para reintentar.';
       });
       return;
     }
@@ -177,7 +201,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
       setState(() {
         _cargandoSesion = false;
         _escaneandoCaja = true;
-        _estado = 'Caja web ${_codigoCaja ?? ''} vinculada. Escanea un producto.';
+        _estado =
+            'Caja web ${_codigoCaja ?? ''} vinculada. Escanea un producto.';
       });
       return;
     }
@@ -191,7 +216,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         _codigoCaja = null;
         _cargandoSesion = false;
         _escaneandoCaja = false;
-        _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
+        _estado =
+            'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
       });
     } else {
       setState(() {
@@ -207,7 +233,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Desconectar de la caja'),
-          content: const Text('La caja web dejará de escuchar. El teléfono quedará libre para vincular otra caja o facturar en la app.'),
+          content: const Text(
+              'La caja web dejará de escuchar. El teléfono quedará libre para vincular otra caja o facturar en la app.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -276,10 +303,27 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     }
   }
 
+  Future<void> _abrirCarrito() async {
+    if (_modo != 'app') return;
+    try {
+      await _camController.stop();
+    } catch (_) {}
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CarritoScreen(fromScanner: true)),
+    );
+    if (!mounted || _modo != 'app') return;
+    try {
+      await _camController.start();
+    } catch (_) {}
+  }
+
   Future<void> _enviarCodigoLocal(String codigo) async {
     if (_modo != 'app') return;
     final ahora = DateTime.now();
-    if (codigo == _ultimoCodigo && ahora.difference(_ultimoEnvio).inMilliseconds < 1500) {
+    if (codigo == _ultimoCodigo &&
+        ahora.difference(_ultimoEnvio).inMilliseconds < 1500) {
       return;
     }
     _ultimoCodigo = codigo;
@@ -287,7 +331,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     final result = await _service.buscarProducto(codigo);
     if (!mounted || _modo != 'app') return;
     if (result['ok'] != true || result['producto'] == null) {
-      setState(() => _estado = result['mensaje']?.toString() ?? 'Producto no encontrado.');
+      setState(() =>
+          _estado = result['mensaje']?.toString() ?? 'Producto no encontrado.');
       return;
     }
     final p = Map<String, dynamic>.from(result['producto'] as Map);
@@ -303,7 +348,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
             codigo: (p['codigo'] ?? '').toString(),
             precio: (p['precio_final'] as num?)?.toDouble() ?? 0,
             precioBase: (p['precio_venta'] as num?)?.toDouble() ?? 0,
-            imagen: p['imagen_url'] is String ? p['imagen_url'] as String : null,
+            imagen:
+                p['imagen_url'] is String ? p['imagen_url'] as String : null,
             cantidad: 1,
           );
       SystemSound.play(SystemSoundType.click);
@@ -317,7 +363,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     final token = _token;
     if (token == null || codigo.isEmpty) return;
     final ahora = DateTime.now();
-    if (codigo == _ultimoCodigo && ahora.difference(_ultimoEnvio).inMilliseconds < 1500) {
+    if (codigo == _ultimoCodigo &&
+        ahora.difference(_ultimoEnvio).inMilliseconds < 1500) {
       return;
     }
     _ultimoCodigo = codigo;
@@ -326,7 +373,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
     if (!mounted) return;
     if (result['ok'] == true) {
       SystemSound.play(SystemSoundType.click);
-      setState(() => _estado = 'Enviado: $codigo. Puedes escanear el siguiente.');
+      setState(
+          () => _estado = 'Enviado: $codigo. Puedes escanear el siguiente.');
     } else {
       final status = result['status'];
       if (status == 401 || status == 403) {
@@ -337,11 +385,13 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
           _token = null;
           _codigoCaja = null;
           _escaneandoCaja = false;
-          _estado = 'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
+          _estado =
+              'La caja dejó de escuchar. Elige otra caja o factura en esta app.';
         });
       } else {
         setState(() {
-          _estado = result['mensaje']?.toString() ?? 'No se pudo enviar el código.';
+          _estado =
+              result['mensaje']?.toString() ?? 'No se pudo enviar el código.';
         });
       }
     }
@@ -368,6 +418,44 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
         backgroundColor: const Color(0xFF1e293b),
         foregroundColor: Colors.white,
         actions: [
+          if (_modo == 'app')
+            Consumer<CarritoProvider>(
+              builder: (context, carrito, _) {
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Ver carrito y finalizar venta',
+                      icon: const Icon(Icons.shopping_cart),
+                      onPressed: _abrirCarrito,
+                    ),
+                    if (carrito.totalItems > 0)
+                      Positioned(
+                        right: 4,
+                        top: 4,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            color: Colors.orange,
+                            shape: BoxShape.circle,
+                          ),
+                          constraints:
+                              const BoxConstraints(minWidth: 18, minHeight: 18),
+                          child: Text(
+                            carrito.totalItemsLabel,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           if (_modo == 'app' || (_modo == 'caja' && _escaneandoCaja))
             IconButton(
               tooltip: 'Linterna',
@@ -449,7 +537,9 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
             label: const Text('Desconectar de esta caja'),
           ),
           const SizedBox(height: 12),
-          Text(_estado, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+          Text(_estado,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey)),
         ],
       ),
     );
@@ -477,7 +567,8 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
           Text(
             _estado,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+                color: Colors.orange, fontWeight: FontWeight.bold),
           ),
         ],
         const SizedBox(height: 20),
@@ -494,9 +585,13 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Facturar en esta app', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        Text('Facturar en esta app',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 16)),
                         SizedBox(height: 4),
-                        Text('Agrega el producto al carrito de esta app. No se envía a ninguna caja web; si había una caja vinculada, se desconecta.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text(
+                            'Agrega productos al carrito de esta app, revisa el carrito y continúa escaneando. No se envía a ninguna caja web; si había una caja vinculada, se desconecta.',
+                            style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ],
                     ),
                   ),
@@ -519,9 +614,13 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Facturar en caja web (PC)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        Text('Facturar en caja web (PC)',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 16)),
                         SizedBox(height: 4),
-                        Text('Se vincula una vez y queda guardada. La cámara se abre solo cuando vas a facturar. Solo esa caja recibe el producto.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text(
+                            'Se vincula una vez y queda guardada. La cámara se abre solo cuando vas a facturar. Solo esa caja recibe el producto.',
+                            style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ],
                     ),
                   ),
@@ -535,9 +634,59 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
   }
 
   Widget _buildEscanerLocal() {
-    return _buildEscanerBase(
-      etiqueta: 'Facturando en esta app',
-      estado: _estado,
+    return Column(
+      children: [
+        Expanded(
+          child: _buildEscanerBase(
+            etiqueta: 'Facturando en esta app',
+            estado: _estado,
+          ),
+        ),
+        _buildCarritoResumen(),
+      ],
+    );
+  }
+
+  Widget _buildCarritoResumen() {
+    return Consumer<CarritoProvider>(
+      builder: (context, carrito, _) {
+        if (carrito.items.isEmpty) return const SizedBox.shrink();
+        return Material(
+          color: const Color(0xFF0f766e),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.shopping_cart,
+                      color: Colors.white, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${carrito.totalItemsLabel} producto(s) · \$${carrito.totalUsd.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _abrirCarrito,
+                    icon: const Icon(Icons.point_of_sale, size: 18),
+                    label: const Text('Ver carrito'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF0f766e),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      minimumSize: const Size(0, 36),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -569,7 +718,10 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
               Text(
                 etiqueta,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14),
               ),
               const SizedBox(height: 4),
               Text(
@@ -583,7 +735,9 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
                 icon: const Icon(Icons.keyboard, color: Colors.white, size: 18),
                 label: const Text(
                   'Escribir código manual',
-                  style: TextStyle(color: Colors.white, decoration: TextDecoration.underline),
+                  style: TextStyle(
+                      color: Colors.white,
+                      decoration: TextDecoration.underline),
                 ),
               ),
             ],
@@ -606,11 +760,14 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
             Text(
               'No se pudo activar la cámara (${error.errorCode.name}).',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold),
             ),
             if (detalle != null && detalle.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(detalle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              Text(detalle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ],
             const SizedBox(height: 10),
             ElevatedButton(
@@ -646,9 +803,13 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
           TextField(
             controller: _codigoController,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6)
+            ],
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 6),
+            style: const TextStyle(
+                fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 6),
             decoration: const InputDecoration(
               labelText: 'Código de vinculación',
               border: OutlineInputBorder(),
@@ -665,17 +826,19 @@ class _EscanerCajaScreenState extends State<EscanerCajaScreen> {
             onPressed: _vinculando ? null : _vincular,
             icon: const Icon(Icons.link),
             label: Text(_vinculando ? 'Vinculando...' : 'Vincular'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563eb), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563eb),
+                foregroundColor: Colors.white),
           ),
           const SizedBox(height: 12),
-          Text(_estado, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+          Text(_estado,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey)),
         ],
       ),
     );
   }
-
 }
-
 
 class _QrVinculacionScreen extends StatefulWidget {
   const _QrVinculacionScreen();
@@ -768,7 +931,10 @@ class _QrVinculacionScreenState extends State<_QrVinculacionScreen> {
                         child: TextField(
                           controller: _manualCtrl,
                           keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(6)
+                          ],
                           style: const TextStyle(fontSize: 18),
                           maxLength: 6,
                           decoration: const InputDecoration(
